@@ -20758,3 +20758,56 @@ unchanged).
 **Gates (all green locally):** tsc 0/0 · eslint 0 errors ·
 ui-primitives ratchet 2201 → 2195 (6 raw buttons converted/removed;
 baseline committed) · vitest 4344 passed 1 skipped · vite build OK.
+
+### Round 36 — matter-card actions always visible: no hover-reveal, AA contrast (2026-11-29)
+
+**Owner report:** "you still have not fixed the invisible buttons on the
+matter cards... i still can only see the delete."
+
+**Root cause (why Round 34's fix didn't hold):** every action on the
+matter surfaces was a hover-reveal — `opacity-100 md:opacity-0
+md:group-hover:opacity-100 (md:group-focus-within:opacity-100)` — plus
+slate-300/400 icon colors. A hover/focus-within reveal NEVER fires on a
+touch WebView: at ≥768px CSS width the device gets the desktop classes
+with no pointer-hover, so the whole action cluster (checkbox,
+close/reopen, review bell, delete) renders at opacity 0. In the
+640–768px band the bell's `sm:` gate (pre-Round-34 grammar) hid it while
+delete's `md:` gate did not — exactly "only see the delete". Round 34
+added `group`/focus-within and Round 35 polished the detail header, but
+both kept the reveal pattern itself. The reveal pattern is the bug.
+
+**Fix — visibility must not depend on hover or breakpoint:**
+
+1. `InlineMatterReview` — review bell + reminder-chip actions render
+   unconditionally; slate-400 → slate-500/dark:zinc-400 (4.6:1 AA on
+   white); icon w-3.5 → w-4; transitions converted to plain
+   `transition-colors` (no opacity animation to be "in" on).
+2. `MatterList` row — selection checkbox slot is always open at w-6
+   (was a w-0 → w-6 hover slide); close/reopen + delete render
+   unconditionally at slate-500/dark:zinc-400 with rounded-md hover
+   pills; delete keeps its admin-disabled ghost state.
+3. `PropertyManagerView` row — property delete un-gated, same AA
+   grammar, title/aria-label added.
+4. `Header` — notification dismiss X un-gated; back/forward pairs:
+   disabled state now color-based `text-slate-400 dark:text-zinc-500
+   cursor-not-allowed` (was `disabled:opacity-30` on desktop and
+   `text-slate-300` on mobile — both near-invisible ghosts, which is
+   why the forward arrow read as "missing").
+5. Board cards inherit the bell fix via `InlineMatterReview`.
+
+**Verification:** static replica of the row/card/nav/menu markup
+compiled with the app's own Tailwind config + palette variables,
+probed in a headless browser at 390/700/1000px — fixed buttons
+compute opacity 1 + slate-500 at all three widths; the OLD classes
+still demo the bug (bell computes opacity 0 at ≥640, ghost delete at
+slate-300). Pixel sampling confirms the old bell region renders 0 ink
+pixels while the fixed bell region renders ~120.
+
+**Gates (all green locally):** tsc 0/0 · eslint 0 new errors ·
+ui-primitives ratchet held 2195 = baseline (no raw elements added) ·
+vitest 4344 passed 1 skipped (V7 §H-13 conformance test kept green by
+preserving the `p-1.5 transition-colors` hit-area grammar).
+
+**Ship note:** APK builds auto-release on push (build-apk.yml) — the
+owner must install the NEW apk for this fix; production web gets it
+via the targeted Vercel deploy on this sha.

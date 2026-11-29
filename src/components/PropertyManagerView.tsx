@@ -150,9 +150,12 @@ const PropertyListItem: React.FC<{
                             }`}>
                                 {property.status}
                             </span>
+                            {/* TOUCH-VISIBILITY FIX: was `md:opacity-0 md:group-hover:opacity-100\n                                text-slate-400` — hover-only reveal, invisible on touch WebViews. */}
                             <button
                                 onClick={onDelete}
-                                className="opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1 text-slate-400 hover:text-red-500 transition-opacity"
+                                title="Delete property"
+                                aria-label="Delete property"
+                                className="p-1.5 rounded-md text-slate-500 dark:text-zinc-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
                             >
                                 <TrashIcon className="w-3.5 h-3.5" />
                             </button>
