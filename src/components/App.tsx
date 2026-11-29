@@ -707,8 +707,8 @@ const MainContent = React.memo(({ onToggleToolkit, isToolkitOpen, onCloseToolkit
         <div
             // SAFE-AREA OWNERSHIP (owner bug report 2026-11-24): the ALOA Vox
             // full-screen capture view owns its own safe-area insets (its header
-            // carries pt-[env(safe-area-inset-top)], its bottom tab bar
-            // pb-[calc(...+env(safe-area-inset-bottom))]) — the shell-level
+            // carries the --safe-top inset, its bottom tab bar the --safe-bottom
+            // inset, via the index.css pipeline) — the shell-level
             // pt-safe would DOUBLE the top inset on the APK and stack the
             // giant white gap under the status bar. Every other view keeps the
             // shell-level pt-safe (single inset).
@@ -761,7 +761,7 @@ const MainContent = React.memo(({ onToggleToolkit, isToolkitOpen, onCloseToolkit
                               kept as belt-and-braces.
                            2. no pb-* at all: the Vox view renders its own
                               bottom tab bar flush to the bottom edge. */
-                        <div key={product} className={`flex-1 h-full w-full relative animate-fade-in flex flex-col isolate ${isQuickCapture ? 'overflow-hidden no-nav-pad' : 'overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0'} min-h-0`}>
+                        <div key={product} className={`flex-1 h-full w-full relative animate-fade-in flex flex-col isolate ${isQuickCapture ? 'overflow-hidden no-nav-pad' : 'overflow-y-auto pb-[calc(3.5rem+var(--safe-bottom))] md:pb-0'} min-h-0`}>
                             <ErrorBoundary fallback={<div className="h-full flex items-center justify-center text-rose-500 bg-slate-50 dark:bg-zinc-900 p-8"><div className="text-center"><h3 className="font-bold text-lg mb-2">View Error</h3><p className="text-sm opacity-80">Failed to render this view. Please refresh or navigate away.</p></div></div>}>
                                 {renderView()}
                             </ErrorBoundary>

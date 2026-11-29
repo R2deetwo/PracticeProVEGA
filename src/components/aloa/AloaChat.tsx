@@ -3808,7 +3808,7 @@ export const AloaChat: React.FC<{ onDraftStream?: (chunk: string) => void; isMob
                                 Aloa Vox (the Consultation / Note pane) owns
                                 voice capture and notes. */}
                         </div>
-                        <div className="flex-1 overflow-y-auto p-4 space-y-6 custom-scrollbar">
+                        <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-6 custom-scrollbar">
                             <section>
                                 <h3 className="text-2xs font-black uppercase tracking-widest text-slate-400 mb-3 px-2">Recent chats</h3>
                                 <ConversationList
@@ -3926,7 +3926,7 @@ export const AloaChat: React.FC<{ onDraftStream?: (chunk: string) => void; isMob
                             }
                         }
                     }}
-                    className={`flex-1 overflow-y-auto overflow-x-hidden p-6 space-y-6 custom-scrollbar bg-white dark:bg-zinc-950 transition-all min-w-0`}
+                    className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-6 space-y-6 custom-scrollbar bg-white dark:bg-zinc-950 transition-all min-w-0`}
                 >
                     {messages.length === 0 && (
                         <div className="flex flex-col items-center justify-center h-full text-center p-6 sm:p-8">

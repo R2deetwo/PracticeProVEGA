@@ -16,6 +16,7 @@
  * confirmed/picked date reports up via `onNextDateFocused` so the Court
  * Mode diary calendar switches to that month/date and selects it.
  */
+import PaneLayout from "../PaneLayout";
 import React, { useEffect, useRef, useState } from "react";
 import { Button, SectionErrorBoundary, Textarea } from "../../ui";
 import type { CalendarEvent, Matter } from "../../../types";
@@ -127,11 +128,42 @@ export const OutcomeComposer: React.FC<OutcomeComposerProps> = ({
   }, [text]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <PaneLayout
+      scrollerClassName="space-y-3 px-3 py-3"
+      dockClassName="space-y-2"
+      dock={
+        <>
+          <DictationBar
+            phase={dictation.phase}
+            elapsedMs={dictation.elapsedMs}
+            transcriptSoFar={dictation.transcriptSoFar}
+            error={dictation.error ?? captureError}
+            supported={dictation.supported}
+            canUseVox={canUseVox}
+            onStart={onStartDictation}
+            onStop={onStopDictation}
+            onDiscardAndLeave={onDiscardAndLeave}
+            onWriteEndorsement={() => textAreaRef.current?.focus()}
+            onUnlockVox={onUnlockVox}
+          />
+          <Button
+            variant="primary"
+            size="lg"
+            type="button"
+            fullWidth
+            minTouchTarget
+            loading={saveState.isSaving}
+            disabled={!text.trim() || captureBusy}
+            onClick={() => void saveState.save(noteType, text, captureBusy)}
+          >
+            Save endorsement
+          </Button>
+        </>
+      }
+    >
       <h2 ref={headingRef} tabIndex={-1} className="sr-only">
         Record outcome
       </h2>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-3">
         <div>
           <p className="break-words text-sm font-bold text-strong">{matter.title}</p>
           {nextHearingDayLabel ? <p className="text-sm text-body">{nextHearingDayLabel}</p> : null}
@@ -206,36 +238,7 @@ export const OutcomeComposer: React.FC<OutcomeComposerProps> = ({
           createdActions={createdActions}
           onCreate={(action) => void createAction(action)}
         />
-      </div>
-
-      <div className="flex-shrink-0 space-y-2 border-t border-hairline bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-zinc-800 dark:bg-zinc-950">
-        <DictationBar
-          phase={dictation.phase}
-          elapsedMs={dictation.elapsedMs}
-          transcriptSoFar={dictation.transcriptSoFar}
-          error={dictation.error ?? captureError}
-          supported={dictation.supported}
-          canUseVox={canUseVox}
-          onStart={onStartDictation}
-          onStop={onStopDictation}
-          onDiscardAndLeave={onDiscardAndLeave}
-          onWriteEndorsement={() => textAreaRef.current?.focus()}
-          onUnlockVox={onUnlockVox}
-        />
-        <Button
-          variant="primary"
-          size="lg"
-          type="button"
-          fullWidth
-          minTouchTarget
-          loading={saveState.isSaving}
-          disabled={!text.trim() || captureBusy}
-          onClick={() => void saveState.save(noteType, text, captureBusy)}
-        >
-          Save endorsement
-        </Button>
-      </div>
-    </div>
+    </PaneLayout>
   );
 };
 

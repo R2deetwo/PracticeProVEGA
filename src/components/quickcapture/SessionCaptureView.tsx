@@ -629,7 +629,7 @@ export const SessionCaptureView: React.FC<{ onExit: () => void }> = ({ onExit })
       </div>
 
       {/* The workspace */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 pb-[calc(1rem+var(--safe-bottom))]">
         <SessionDetailTabs
           session={session}
           activeTab={activeTab}
@@ -647,7 +647,7 @@ export const SessionCaptureView: React.FC<{ onExit: () => void }> = ({ onExit })
       </div>
 
       {/* Footer */}
-      <div className="border-t border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 py-2.5 flex items-center justify-between gap-2 pb-[calc(0.625rem+env(safe-area-inset-bottom))]">
+      <div className="border-t border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 py-2.5 flex items-center justify-between gap-2 pb-[calc(0.625rem+var(--safe-bottom))]">
         <Button variant="ghost" size="sm" onClick={vox.reset}>
           New session
         </Button>

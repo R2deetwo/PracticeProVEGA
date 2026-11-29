@@ -88,12 +88,22 @@ describe('ROUND 24 §1.3/§1.4 — honest mobile frame + close semantics', () =>
     expect(panel).not.toContain('w-10 h-1');
   });
 
-  it('safe-area padding lives in ONE place — AloaPanel — not per pane', () => {
-    expect(panel).toContain('pt-[max(env(safe-area-inset-top,0px),var(--native-safe-top,0px))]');
-    expect(panel).toContain('pb-[max(env(safe-area-inset-bottom,0px),var(--native-safe-bottom,0px))]');
+  it('safe-area insets flow through the ONE pipeline — panel owns the top, panes own their bottoms (APK layout Phases 1-2)', () => {
+    // The panel owns the TOP inset exactly once (pt-[var(--safe-top)]); since
+    // Phase 2 it no longer pads the bottom — every pane's footer/dock owns the
+    // gesture-bar floor so footers sit flush to the edge.
+    expect(panel).toContain('pt-[var(--safe-top)]');
+    expect(panel).not.toContain('pb-[var(--safe-bottom)]');
+    // No raw env() anywhere in the ALOA family — the index.css pipeline
+    // (max(env, --native-safe-*)) is the only inset source.
+    expect(panel).not.toContain('env(safe-area-inset');
+    const chat = read('src/components/aloa/AloaChat.tsx');
+    expect(chat).not.toContain('env(safe-area-inset');
+    // Vox keeps its own insets when standalone (embedded panes defer to the panel).
     const vox = read('src/components/quickcapture/QuickCaptureView.tsx');
-    expect(vox).toContain('${embedded ? "" : "pt-[max(env(safe-area-inset-top,0px),var(--native-safe-top,0px))]"}');
-    expect(vox).toContain('${embedded ? "" : "pb-[max(calc(0.5rem+env(safe-area-inset-bottom,0px)),var(--native-safe-bottom,0px))]"}');
+    expect(vox).toContain('${embedded ? "" : "pt-[var(--safe-top)]"}');
+    expect(vox).toContain('${embedded ? "" : "pb-[calc(0.5rem+var(--safe-bottom))]"}');
+    expect(vox).not.toContain('env(safe-area-inset');
   });
 
   it('Close uses onClick with a 44px target and label ≥sm; dialog semantics + Tab trap', () => {

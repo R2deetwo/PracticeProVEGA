@@ -20584,3 +20584,53 @@ What's New) and paste the values — `--native-safe-top` should read
 ~24-48px (not 60-90), and the gap between the status bar and the app
 header should be ≤ 4px. The overlay's Copy button produces the exact
 numbers for this log.
+
+### Round 32 — APK layout Phases 1-2: one inset pipeline + standard pane scaffolds (2026-11-29)
+
+Continuation of Round 31 (docs/ui-audit/apk-layout/FINDINGS.md). The
+shell's pt-safe is the single top-inset owner; every inset now flows
+through ONE pipeline, and every ALOA pane uses one scaffold.
+
+**Phase 1 — the inset pipeline (one source of truth):**
+- index.css: `--safe-top`/`--safe-bottom` = max(env(), var(--native-safe-*));
+  the old `--safe-area-top/bottom` names are aliases (nothing breaks).
+  `.h-app` = 100dvh with a @supports fallback to `--app-height`
+  (published from visualViewport.height by src/utils/appHeight.ts,
+  installed in main.tsx — resize/orientation/keyboard-accurate).
+  Ownership-rule banner written above the pipeline (shell owns top;
+  fixed overlays own top+bottom; BottomNav's height + pb-safe is the only
+  bottom reserve; no raw env()/native vars in components).
+- EVERY raw env(safe-area-inset-*) in aloa/ + quickcapture/ replaced with
+  the variables (12 occurrences across 7 files; MatterBriefing,
+  DiaryView, OutcomeComposer, SessionCaptureView, LegalPadView were
+  missing the native floor entirely — H3). App.tsx wrapper pb + the
+  pb-safe-extra/pb-nav utilities unified onto var(--safe-bottom).
+  Verified: grep env(safe-area-inset in those folders → zero.
+
+**Phase 2 — the panel and Court Mode never crop or overlap:**
+- NEW src/components/aloa/PaneLayout.tsx: header (flex-shrink-0) →
+  scroller (flex-1 min-h-0 overflow-y-auto overscroll-contain) → dock
+  (flex-shrink-0, pb floor max(0.75rem, var(--safe-bottom))). No sticky
+  docks inside scrollers, ever.
+- MatterBriefing (H4 fixed): the Record-outcome dock moved OUT of the
+  scroller into a PaneLayout dock slot — content can no longer paint
+  below the button (S2). DiaryView + OutcomeComposer refactored onto the
+  same scaffold.
+- AloaPanel: h-[100dvh] → h-app; the panel owns ONLY the top inset —
+  bottom padding now belongs to each pane's footer/dock (chat footer via
+  the chat-input-dock floor, Vox bottom bar, Court docks) so footers sit
+  flush to the gesture bar (S1's panel-starts-too-low root cause was H1;
+  this removes the last double-inset class).
+- AloaChat: min-h-0 on both main scrollers (keyboard/resize safety).
+- Guard tests updated to the new architecture:
+  aloaFabPanelFrame.test.ts now asserts pt-[var(--safe-top)] + zero raw
+  env() in the ALOA family (was pinning the old env() literal, which
+  Phase 1.3 removed by design); NEW tests/unit/noRawSafeArea.test.ts
+  (Phase 4.2): fails on any raw env(safe-area-inset-*) in aloa/,
+  quickcapture/, PdfViewer.tsx, and on any `sticky bottom-0` in the
+  Court folder. MatterBriefing kept under the 250-line ratchet (248).
+
+**Gates (all green locally):** vitest 4341 passed 1 skipped (the new
+lint + updated guards included) · tsc 0/0 · identity audit PASS ·
+design tokens gray=0 roundedXl=74/74 textPx=70 zIndex=0 animatePulse=84 ·
+ui-primitives 2201 = baseline.

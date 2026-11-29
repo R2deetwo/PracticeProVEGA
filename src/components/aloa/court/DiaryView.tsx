@@ -5,6 +5,7 @@
  * the collapsed NO DATE RECORDED section. Skeleton rows while the firm data
  * loads (isDataLoaded); empty states per spec.
  */
+import PaneLayout from "../PaneLayout";
 import React from "react";
 import { CalendarDays, Scale, Search } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Badge, Button, EmptyState, Input, SkeletonList } from "../../ui";
@@ -132,11 +133,13 @@ export const DiaryView: React.FC<DiaryViewProps> = ({
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <PaneLayout
+      scrollerProbe="court-scroller"
+      bodyClassName="space-y-3 px-3 pb-[max(1rem,var(--safe-bottom))] pt-3"
+    >
       <h2 ref={headingRef} tabIndex={-1} className="sr-only">
         {scope === "mine" ? "My court diary" : "Firm court diary"}
       </h2>
-      <div className="space-y-3 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
         <SegmentedToggle
           label="Diary scope"
           options={[{ value: "mine", label: "My diary" }, { value: "firm", label: "Firm diary" }]}
@@ -232,8 +235,7 @@ export const DiaryView: React.FC<DiaryViewProps> = ({
             </AccordionItem>
           </Accordion>
         ) : null}
-      </div>
-    </div>
+    </PaneLayout>
   );
 };
 

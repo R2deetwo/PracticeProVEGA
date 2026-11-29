@@ -1,15 +1,14 @@
 /**
- * Round 19/21/22 — Court Mode matter briefing: title + copyable suit number,
- * court line, responsible lawyers, the NEXT DATE card (Round 22: directly
- * editable inline with factual risk chips + an audit trail — NextDateEditor),
- * the matter-scoped mini-calendar (Round 22: My diary | Firm diary dots), the
- * saved endorsement at the bottom (Round 22: directly editable inline with an
- * audit trail — EndorsementEditor), accordions, and the sticky Record outcome
- * dock. Empty fields are HIDDEN. ROUND 25: the shared strict date resolver
- * (`safeDayKeyOf`) replaces the local lenient copy, and the mini-calendar
- * gets a `calendarFocusDayKey` that jumps it to that month/date and selects
- * it (the diary auto-jump for confirmed dictation dates).
+ * Round 19/21/22 — Court Mode matter briefing: title + copyable suit
+ * number, court line, responsible lawyers, the NEXT DATE card
+ * (inline-editable — NextDateEditor), the matter-scoped mini-calendar,
+ * the saved endorsement (EndorsementEditor), accordions, and the Record
+ * outcome dock — a PaneLayout dock SIBLING after the scroller since the
+ * 2026-11-29 APK layout round (sticky-in-scroller painted content below
+ * the dock). Empty fields HIDDEN. ROUND 25: `safeDayKeyOf` +
+ * `calendarFocusDayKey` (diary auto-jump for confirmed dates).
  */
+import PaneLayout from "../PaneLayout";
 import React, { useMemo, useState } from "react";
 import { Badge, Button, SectionErrorBoundary } from "../../ui";
 import type { CalendarEvent, Document, Matter, NotePage } from "../../../types";
@@ -121,8 +120,16 @@ export const MatterBriefing: React.FC<MatterBriefingProps> = ({
   );
 
   return (
-    <div data-layoutdbg="court-scroller" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <div className="space-y-4 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+    <PaneLayout
+      scrollerProbe="court-scroller"
+      dockProbe="court-dock"
+      bodyClassName="space-y-4 px-3 pb-3 pt-3"
+      dock={
+        <Button variant="primary" size="lg" type="button" fullWidth minTouchTarget onClick={onOpenCompose}>
+          Record outcome
+        </Button>
+      }
+    >
         <SectionErrorBoundary sectionName="Matter details">
           <div className="rounded-md border border-hairline bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <div className="flex items-start justify-between gap-2">
@@ -234,14 +241,7 @@ export const MatterBriefing: React.FC<MatterBriefingProps> = ({
           onViewAllNotes={onViewAllNotes}
           onOpenDocument={onOpenDocument}
         />
-      </div>
-
-      <div data-layoutdbg="court-dock" className="sticky bottom-0 border-t border-hairline bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-zinc-800 dark:bg-zinc-950">
-        <Button variant="primary" size="lg" type="button" fullWidth minTouchTarget onClick={onOpenCompose}>
-          Record outcome
-        </Button>
-      </div>
-    </div>
+    </PaneLayout>
   );
 };
 

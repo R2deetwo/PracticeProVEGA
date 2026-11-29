@@ -836,7 +836,7 @@ export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
 
           SAFE AREAS (owner bug report 2026-11-24): the shell-level pt-safe
           is REMOVED for this view (App.tsx) — the header now owns the ONE
-          top inset: max(env(safe-area-inset-top), --native-safe-top) so it
+          top inset: max(var(--safe-top), --native-safe-top) so it
           clears the Android status bar both when the WebView resolves env()
           and when it does not (the MainActivity inset bridge sets the
           --native-safe-* vars on the APK). The old code stacked the
@@ -846,7 +846,7 @@ export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
       {/* SAFE AREAS (ROUND 24 §1.3): ONE place inside the panel — AloaPanel
           owns the top/bottom insets for every pane. Standalone keeps its
           own (the full-screen shell has no panel above it). */}
-      <header className={`bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 ${embedded ? "" : "pt-[max(env(safe-area-inset-top,0px),var(--native-safe-top,0px))]"}`}>
+      <header className={`bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 ${embedded ? "" : "pt-[var(--safe-top)]"}`}>
         <div className="relative flex items-center justify-between gap-2 px-4 py-2.5">
           {/* LEFT SLOT — `< ALOA` is the STANDALONE back affordance (mobile
               APK full-screen). Embedded panes carry no back button: the
@@ -1626,7 +1626,7 @@ export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
           used to break onto two lines on narrow phones. */}
       {mode === "speak" ? (
         <nav
-          className={`border-t border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2.5 flex gap-2 ${embedded ? "" : "pb-[max(calc(0.5rem+env(safe-area-inset-bottom,0px)),var(--native-safe-bottom,0px))]"}`}
+          className={`border-t border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2.5 flex gap-2 ${embedded ? "" : "pb-[calc(0.5rem+var(--safe-bottom))]"}`}
           aria-label="Capture mode"
         >
           <Button

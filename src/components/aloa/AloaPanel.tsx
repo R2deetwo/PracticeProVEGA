@@ -164,7 +164,7 @@ const AloaPanel: React.FC = () => {
                     role="dialog"
                     aria-modal={isMobile ? true : undefined}
                     aria-label="ALOA"
-                    className={`fixed top-0 bottom-0 right-0 h-[100dvh] ${Z_CLASS.sidePanel} flex flex-col bg-white dark:bg-zinc-950 border-l border-slate-200 dark:border-zinc-800 animate-in slide-in-from-right duration-200 ${isMobile ? 'w-full inset-0 rounded-none pt-[max(env(safe-area-inset-top,0px),var(--native-safe-top,0px))] pb-[max(env(safe-area-inset-bottom,0px),var(--native-safe-bottom,0px))]' : 'w-[520px] max-w-[calc(100vw-40px)] rounded-l-2xl overflow-hidden'}`}
+                    className={`fixed top-0 bottom-0 right-0 h-app ${Z_CLASS.sidePanel} flex flex-col bg-white dark:bg-zinc-950 border-l border-slate-200 dark:border-zinc-800 animate-in slide-in-from-right duration-200 ${isMobile ? 'w-full inset-0 rounded-none pt-[var(--safe-top)]' : 'w-[520px] max-w-[calc(100vw-40px)] rounded-l-2xl overflow-hidden'}`}
                     data-layoutdbg="aloa-panel"
                     style={{ right: isShifted ? '520px' : '0' }}
                     // Only stop click propagation (NOT touch) so the backdrop

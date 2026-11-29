@@ -1348,19 +1348,52 @@ html.font-size-lg .line-clamp-2 {
 /* Safe area insets — handles notches, status bars, and bottom gestures.
  * Applied via .pb-safe, .pt-safe, .px-safe utility classes.
  *
- * NATIVE FLOOR (owner bug report 2026-11-25): on Android 15+ edge-to-edge
- * APKs, Chromium only maps env(safe-area-inset-*) correctly from WebView
- * v140 — older device WebViews (common on Nigerian-market Transsion builds)
- * resolve env() to 0. MainActivity bridges the REAL system-bar insets as
- * --native-safe-top / --native-safe-bottom (0px when absent: plain browsers,
- * desktop, old APKs). max() picks whichever source reports correctly — one
- * inset, never two. Views with their own max(env, var(--native-safe-*))
- * insets (the Vox shell) are unaffected. */
+ * ═══ OWNERSHIP RULE — one owner per surface (APK layout program 2026-11-29)
+ *   1. IN-FLOW VIEWS: the app shell (App.tsx root) owns the TOP inset —
+ *      its `pt-safe` is the only top padding above the Header. Views and
+ *      view headers must NOT add their own top safe padding.
+ *   2. FIXED OVERLAYS (ALOA panel, full-screen viewers, lock screen,
+ *      Quick Capture / Vox shell): own BOTH their top and bottom inset
+ *      (`pt-safe` / `pb-safe`). Fixed elements are viewport-relative —
+ *      the shell's padding cannot reach them, and they must not sit
+ *      under the status bar or the gesture bar.
+ *   3. THE BOTTOM of in-flow views: BottomNav's height + its `pb-safe`
+ *      is the only bottom reserve; views must not add a second pb-
+ *      for the nav.
+ *   4. EVERY inset flows through the variables below — never raw
+ *      env(safe-area-inset-*) (WebView < 140 resolves it to 0; the
+ *      tests/unit/noRawSafeArea.test.ts lint bans it in aloa/,
+ *      quickcapture/ and PdfViewer.tsx) and never raw --native-safe-*
+ *      (the JS guard clamps them, but the max() floor is the consumer
+ *      contract).
+ *
+ * SOURCES: env(safe-area-inset-*) where the WebView supports it
+ * (Chromium >= 140), and MainActivity's bridge (--native-safe-top/bottom
+ * = real system-bar insets in CSS px, density-divided) always. max()
+ * takes whichever source reports correctly — one inset, never two.
+ * Plain browsers: both resolve to 0 → no padding (desktop unaffected). */
 :root {
-  --safe-area-top: max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px));
-  --safe-area-bottom: max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px));
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px));
+  /* legacy aliases — the old names keep working everywhere */
+  --safe-area-top: var(--safe-top);
+  --safe-area-bottom: var(--safe-bottom);
   --safe-area-left: env(safe-area-inset-left, 0px);
   --safe-area-right: env(safe-area-inset-right, 0px);
+  /* JS-published visualViewport height (src/utils/appHeight.ts) — the
+     h-app fallback for engines without dvh, and the keyboard-open height. */
+  --app-height: 100vh;
+}
+
+/* h-app — full app-column height: 100dvh where supported, else the
+   JS-published --app-height (visualViewport tracks the keyboard). */
+.h-app {
+  height: var(--app-height, 100vh);
+}
+@supports (height: 100dvh) {
+  .h-app {
+    height: 100dvh;
+  }
 }
 
 /* Padding utilities that respect safe areas */
@@ -1859,12 +1892,12 @@ body.aloax-is-processing .aloax-nav-badge {
 
   /* Extra safe-area utilities */
   .pb-safe-extra {
-    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px), 1.25rem);
+    padding-bottom: max(var(--safe-bottom), 1.25rem);
   }
 
   /* Bottom nav height + safe area for scrollable content */
   .pb-nav {
-    padding-bottom: calc(4rem + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)) + 1rem);
+    padding-bottom: calc(4rem + var(--safe-bottom) + 1rem);
   }
 
   /* ── Chat input dock — canonical utility for chat reply containers ──
@@ -1874,7 +1907,9 @@ body.aloax-is-processing .aloax-nav-badge {
    * padding across chat input containers. Use: <div className="chat-input-dock ...">
    */
   .chat-input-dock {
-    padding-bottom: 0.5rem;
+    /* The ALOA panel no longer pads the bottom — the chat footer owns the
+       gesture-bar floor. Desktop: var(--safe-bottom) = 0 -> 0.5rem (unchanged). */
+    padding-bottom: max(0.5rem, var(--safe-bottom));
   }
   @media (min-width: 768px) {
     .chat-input-dock {
