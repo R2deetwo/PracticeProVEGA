@@ -151,6 +151,10 @@ const SYSTEM = {
   systemAlert: 9999,
   /** Version-refresh banner, client receipt overlay, top lightbox, skip-links. */
   refreshBanner: 10000,
+  /** Layout diagnostics overlay (?layoutdebug=1 — dev/founder tool). Above
+   * every product surface incl. the refresh banner so it can measure them;
+   * below crash screens. Genuinely no rung existed for dev tooling. */
+  diagnostics: 10001,
   /** Crash screens — nothing renders above this. */
   crashScreen: 99999,
 } as const;
@@ -227,6 +231,7 @@ export const Z_CLASS = {
   toast: 'z-[9999]',
   systemAlert: 'z-[9999]',
   refreshBanner: 'z-[10000]',
+  diagnostics: 'z-[10001]',
   crashScreen: 'z-[99999]',
 } as const;
 

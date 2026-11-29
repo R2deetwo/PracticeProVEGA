@@ -213,6 +213,7 @@ import { useHapticFeedback } from '../hooks/useHapticFeedback';
 import { Z_CLASS } from '../overlays/constants';
 // Startup-view preference (Settings → Display): where phones land on boot.
 import { getStartupViewPreference } from '../utils/startupViewPreference';
+import LayoutDebugOverlay from './layout/LayoutDebugOverlay';
 // ── Session idle policy (2026-11-22 owner task #4, legal-grade) ──────────
 // Vega holds confidential/privileged legal records, so EVERY staff
 // session locks on idle — including "Remember Me". Remember Me extends
@@ -712,6 +713,7 @@ const MainContent = React.memo(({ onToggleToolkit, isToolkitOpen, onCloseToolkit
             // giant white gap under the status bar. Every other view keeps the
             // shell-level pt-safe (single inset).
             className={`${protectionEnabled ? 'app-protected' : ''} flex h-[100dvh] bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white overflow-hidden transition-colors duration-500 ${isQuickCapture ? '' : 'pt-safe'}`}
+            data-layoutdbg="shell"
         >
             {/* Skip-to-main link: visually hidden until focused. Lets keyboard
                 + screen-reader users jump straight to the primary content area
@@ -2057,6 +2059,10 @@ export const App: React.FC = () => {
                             onEnableDevMode={() => setIsToolkitOpen(true)}
                             flowState={flowState}
                         />
+                        {/* Hidden layout diagnostics (?layoutdebug=1 or 5 taps
+                            on the changelog version, founder only). Renders
+                            nothing unless activated. */}
+                        <LayoutDebugOverlay />
                         {import.meta.env.DEV && DevTestControls && (
                             <React.Suspense fallback={null}>
                                 <DevTestControls isOpen={isToolkitOpen} onClose={() => setIsToolkitOpen(false)} />

@@ -165,6 +165,7 @@ const AloaPanel: React.FC = () => {
                     aria-modal={isMobile ? true : undefined}
                     aria-label="ALOA"
                     className={`fixed top-0 bottom-0 right-0 h-[100dvh] ${Z_CLASS.sidePanel} flex flex-col bg-white dark:bg-zinc-950 border-l border-slate-200 dark:border-zinc-800 animate-in slide-in-from-right duration-200 ${isMobile ? 'w-full inset-0 rounded-none pt-[max(env(safe-area-inset-top,0px),var(--native-safe-top,0px))] pb-[max(env(safe-area-inset-bottom,0px),var(--native-safe-bottom,0px))]' : 'w-[520px] max-w-[calc(100vw-40px)] rounded-l-2xl overflow-hidden'}`}
+                    data-layoutdbg="aloa-panel"
                     style={{ right: isShifted ? '520px' : '0' }}
                     // Only stop click propagation (NOT touch) so the backdrop
                     // doesn't close the panel when clicking inside it.
@@ -175,7 +176,7 @@ const AloaPanel: React.FC = () => {
                         visual-only drag handle is deleted (§1.3) and the old
                         per-pane mode navigation (chat Close/mic, Vox `< ALOA`
                         back, Court mode-level Back) lives here instead. */}
-                    <div className="flex flex-shrink-0 items-center gap-2 border-b border-slate-200 dark:border-zinc-800 bg-white px-3 py-2 dark:bg-zinc-950">
+                    <div data-layoutdbg="aloa-top-row" className="flex flex-shrink-0 items-center gap-2 border-b border-slate-200 dark:border-zinc-800 bg-white px-3 py-2 dark:bg-zinc-950">
                         <div className="flex items-center gap-1.5 min-w-0 flex-shrink-0" aria-hidden="true">
                             <AloaIcon className="w-6 h-6 text-primary-600" />
                             <span className="text-sm font-extrabold text-slate-900 dark:text-white hidden sm:inline">ALOA</span>

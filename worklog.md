@@ -20508,3 +20508,79 @@ Diagnosis chain:
 **Round 30 deploy:** promote dispatched on `7713db00` — production
 version.json now serves build-1346 with fingerprints; the in-app update
 banner carries the size + retry guidance for every future release.
+
+### Round 31 — APK top-gap root cause: physical px published as CSS px (H1) + Phase 0 layout audit artifacts (2026-11-29)
+
+**Owner report:** a large empty white band (~60-90 CSS px) still sits
+between the Android status bar and the top of the app header (`< > … CU`)
+on EVERY view, despite the earlier view-header fixes. Previous fixes missed
+it because the bug is not in any view — it is in the native inset bridge.
+
+**Root cause (H1 — VERIFIED, see docs/ui-audit/apk-layout/FINDINGS.md):**
+`MainActivity.bridgeSystemBarInsetsToWebView()` published
+`WindowInsetsCompat` insets — which are PHYSICAL pixels — verbatim as
+`--native-safe-top/--native-safe-bottom` with NO density division. The web
+layer consumes those variables as CSS px (1 CSS px = density physical px):
+on a 2.625x device a 24dp status bar (63 physical px) arrived as a 63 CSS
+px floor, and the shell's `pt-safe` (App.tsx, single inset owner) padded
+every view 2-3x too tall — the reported dead band, appearing above the app
+header on all views (status bar is drawn over the white shell background
+edge-to-edge, so the visible strip = published inset − real bar height).
+The same inflation pushed every bottom inset down. Double-padding was
+RULED OUT (H2 refuted): the shell's `pt-safe` is the only top inset above
+the Header; fixed overlays (ALOA panel) own their single inset and are not
+offset by parent padding; Capacitor's own insets machinery is disabled in
+capacitor.config.ts; styles.xml has no fitsSystemWindows; no global
+html/body padding.
+
+**Fix (a NEW APK BUILD IS REQUIRED — the Java change cannot reach
+installed devices via a web-only deploy):**
+- `MainActivity.java`: `toCssPx()` divides by
+  `DisplayMetrics.density` and publishes two-decimal CSS px
+  ("24.00px", not 63px); values re-published at 0.3s/1s/2.5s/5s after each
+  insets change and on every onResume (the first dispatch can fire before
+  the WebView's first page exists — evaluateJavascript then lands in a
+  replaced document).
+- `src/utils/nativeSafeAreaGuard.ts` (installed in main.tsx):
+  belt-and-braces web-side clamp — `--native-safe-top` > 64 CSS px → 48,
+  `--native-safe-bottom` > 56 → 34, logged once; re-clamps via
+  MutationObserver whenever the native side re-assigns. Protects browsers
+  and all future APK builds against any regression of this class. Real
+  values on modern phones: top 24-48, bottom 0-34.
+- `capacitor.config.ts` insetsHandling stays `disable` (single inset owner
+  = the bridge; Capacitor's legacy path double-insets on old WebViews).
+
+**Phase 0 artifacts (APK layout program, H1-H7 audited — FINDINGS.md):**
+- `docs/ui-audit/apk-layout/FINDINGS.md` — H1 VERIFIED (root cause, unit
+  evidence: 24dp x 2.625 = 63 physical px published as 63 CSS px), H2
+  REFUTED (single inset owner confirmed), H3 VERIFIED (raw env() without
+  the native floor in MatterBriefing/DiaryView/OutcomeComposer/
+  SessionCaptureView/LegalPadView — Phase 1.3), H4 VERIFIED (sticky
+  Record-outcome dock INSIDE the Court scroller, MatterBriefing.tsx:124/240
+  — Phase 2.2), H5 noted (consistent, not the cause), H6 RESOLVED (PDF
+  toolbar title fixed per owner — kept), H7 identified (amber Vox-tier
+  lock on the ALOA FAB, AloaFAB.tsx:207; no top-band floater remains in
+  the current build).
+- `src/components/layout/LayoutDebugOverlay.tsx` — hidden live
+  diagnostics: `?layoutdebug=1` or 5 rapid taps on the latest "v{version}"
+  chip in Settings → What's New (FOUNDER ROLE ONLY). Prints
+  window/visualViewport/documentElement sizes, devicePixelRatio, raw
+  `--native-safe-*`, resolved env() + resolved safe floor (real probe
+  elements), and rects of shell/app-header/main/bottom-nav/ALOA panel +
+  top row/Court scroller + dock (data-layoutdbg probes). Copy button for
+  bug reports. Renders nothing unless activated.
+- New z-tier `diagnostics` (z-[10001], above refreshBanner, below crash
+  screens) in the Z_CLASS ladder — the ladder had no rung for dev tooling.
+
+**Gates (all green locally):** root tsc 0 errors · convex tsc 0 errors ·
+identity audit PASSED · design-token gate gray=0, roundedXl=74/74 held,
+textPx 70 (ratchet moved DOWN from 72), zIndex literals 0, animatePulse
+84/84 · UI-primitives 2201 = baseline (ratchet held) · vitest 4340 passed,
+1 skipped · vite build OK · `npx cap sync android` OK.
+
+**Owner verification (do not self-certify):** after installing the next
+APK, open the overlay (5 taps on the latest version chip in Settings →
+What's New) and paste the values — `--native-safe-top` should read
+~24-48px (not 60-90), and the gap between the status bar and the app
+header should be ≤ 4px. The overlay's Copy button produces the exact
+numbers for this log.

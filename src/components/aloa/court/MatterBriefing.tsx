@@ -121,7 +121,7 @@ export const MatterBriefing: React.FC<MatterBriefingProps> = ({
   );
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <div data-layoutdbg="court-scroller" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className="space-y-4 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
         <SectionErrorBoundary sectionName="Matter details">
           <div className="rounded-md border border-hairline bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
@@ -236,7 +236,7 @@ export const MatterBriefing: React.FC<MatterBriefingProps> = ({
         />
       </div>
 
-      <div className="sticky bottom-0 border-t border-hairline bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-zinc-800 dark:bg-zinc-950">
+      <div data-layoutdbg="court-dock" className="sticky bottom-0 border-t border-hairline bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-zinc-800 dark:bg-zinc-950">
         <Button variant="primary" size="lg" type="button" fullWidth minTouchTarget onClick={onOpenCompose}>
           Record outcome
         </Button>
