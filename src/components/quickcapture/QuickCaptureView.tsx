@@ -61,6 +61,9 @@ import {
 import { useUI } from "../../contexts/UIContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { useCoreState } from "../../contexts/CoreContext";
+import { useExecutionState } from "../../contexts/ExecutionContext";
+import { useProduct } from "../../contexts/ProductContext";
+import { computeAtriumVirtualEvents, expandRecurringEvents, parseDateString } from "../../utils/calendarUtils";
 import { useMatterState } from "../../contexts/MatterContext";
 import { useAloa } from "../../contexts/AloaProvider";
 import { useFeatures } from "../../hooks/useFeatures";
@@ -217,6 +220,8 @@ export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
   const { navigateTo, addToast, setMobileSearchOpen, currentHistoryEntry } = useUI();
   const { currentUser } = useAuth();
   const { coreState } = useCoreState();
+  const { executionState } = useExecutionState();
+  const { hasPropertyFeatures } = useProduct();
   const { matterState } = useMatterState();
   const { light, medium } = useHapticFeedback();
 
@@ -368,6 +373,38 @@ export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
     () => (coreState.eventTypes || []).map((t) => t.name).filter(Boolean) as string[],
     [coreState.eventTypes]
   );
+
+  // ROUND 37 (owner spec 2026-11-30): the firm calendar's colour-coded day
+  // dots for the triage card's date fields — the same indicator grammar as
+  // the Dashboard calendar: per-event-type colours (recurring instances
+  // expanded) plus the Atrium lease-expiry automations in their own orange,
+  // with the item count for the picked date.
+  const calendarDateDots = useMemo(() => {
+    const standard = executionState.events || [];
+    const virtual = hasPropertyFeatures ? computeAtriumVirtualEvents(coreState.properties || []) : [];
+    const all = [...standard, ...virtual];
+    if (all.length === 0) return undefined;
+    const colorByType = new Map<string, string>();
+    for (const t of coreState.eventTypes || []) {
+      if (t?.name && t?.color) colorByType.set(t.name, t.color);
+    }
+    const today = new Date();
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 92);
+    const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 184);
+    const expanded = expandRecurringEvents(all, start, end);
+    const byDay = new Map<string, { colors: string[]; count: number }>();
+    for (const ev of expanded) {
+      if (!ev.date || ev.status === "Cancelled") continue;
+      const d = parseDateString(ev.date);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const bucket = byDay.get(key) || { colors: [] as string[], count: 0 };
+      const color = (ev as { source?: string }).source === "atrium_auto" ? "orange" : colorByType.get(ev.type) || "";
+      if (color && !bucket.colors.includes(color)) bucket.colors.push(color);
+      bucket.count += 1;
+      byDay.set(key, bucket);
+    }
+    return (dateISO: string) => byDay.get(dateISO) || null;
+  }, [executionState.events, coreState.eventTypes, coreState.properties, hasPropertyFeatures]);
 
   const qc = useQuickCapture({
     eventTypeNames,
@@ -1351,6 +1388,7 @@ export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
                   capture={qc.capture}
                   matters={matterState.matters}
                   eventTypeNames={eventTypeNames.length ? eventTypeNames : ["Meeting", "Hearing", "Mention", "Deadline", "Consultation"]}
+                  dateDots={calendarDateDots}
                   onDone={handleDone}
                   onDelete={handleDeleteCapture}
                   onOpenMatter={(matterId) => navigateTo("matterDetail", matterId)}

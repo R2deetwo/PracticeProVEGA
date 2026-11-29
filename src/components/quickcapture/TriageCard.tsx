@@ -101,6 +101,7 @@ import {
   type TriageEventDraft,
 } from "../../services/voice/voiceCaptureService";
 import { QuickAskActions } from "./QuickAskActions";
+import { getEventTypeColorClass } from "../../utils/colorUtils";
 
 interface TriageCardProps {
   capture: CaptureProjection;
@@ -134,7 +135,35 @@ interface TriageCardProps {
    *  speaking. The parent records the instruction clip and splices the
    *  rewritten passage back into [start, end). */
   onEditSelection?: (start: number, end: number) => void;
+  /** ROUND 37 (owner spec 2026-11-30): the firm calendar's colour-coded
+   *  dots for a date (dateISO → distinct event-type colours + item count) —
+   *  the same indicator grammar as the Dashboard calendar, rendered under
+   *  the date fields so the lawyer sees what that day already carries. */
+  dateDots?: (dateISO: string) => { colors: string[]; count: number } | null;
 }
+
+/** The colour-coded dots under a date field (Dashboard calendar grammar). */
+const DateDots: React.FC<{
+  dateISO?: string;
+  dateDots?: (dateISO: string) => { colors: string[]; count: number } | null;
+}> = ({ dateISO, dateDots }) => {
+  if (!dateISO || !dateDots) return null;
+  const dots = dateDots(dateISO);
+  if (!dots || dots.count === 0) return null;
+  return (
+    <p
+      className="flex items-center gap-1 text-3xs text-slate-400 dark:text-zinc-500"
+      title={`${dots.count} item${dots.count === 1 ? "" : "s"} already on this date`}
+    >
+      <span className="flex items-center gap-0.5" aria-hidden="true">
+        {dots.colors.slice(0, 4).map((color, i) => (
+          <span key={i} className={`w-1.5 h-1.5 rounded-full ${getEventTypeColorClass(color)}`} />
+        ))}
+      </span>
+      {dots.count} item{dots.count === 1 ? "" : "s"} on this date
+    </p>
+  );
+};
 
 /** Coerce an LLM-extracted event type to a type the firm actually has. */
 function coerceEventType(type: string | undefined, eventTypeNames: string[]): string {
@@ -171,6 +200,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
   onToggleSource,
   addMoreDisabled,
   onEditSelection,
+  dateDots,
 }) => {
   const { addToast, navigateTo } = useUI();
   const actions = useDataActions();
@@ -2006,6 +2036,9 @@ export const TriageCard: React.FC<TriageCardProps> = ({
                     {added ? "Added" : "Add"}
                   </Button>
                 </div>
+                {/* ROUND 37: the date's colour-coded calendar dots (what that
+                    day already carries — hearings, deadlines, lease expiry …). */}
+                <DateDots dateISO={undated ? quickForm.dateISO : ev.dateISO} dateDots={dateDots} />
                 {/* Diary note (owner spec §A + 2026-11-19): the concise
                     action summary that lands in the entry's Notes field —
                     pre-filled by the analysis, editable inline before save. */}
@@ -2067,6 +2100,8 @@ export const TriageCard: React.FC<TriageCardProps> = ({
                   containerClassName="flex-1 min-w-0"
                 />
               </div>
+              {/* ROUND 37: the quick-schedule date's colour-coded dots too. */}
+              <DateDots dateISO={quickForm.dateISO} dateDots={dateDots} />
               <Button
                 variant="primary"
                 size="md"

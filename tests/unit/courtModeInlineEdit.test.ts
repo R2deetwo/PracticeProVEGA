@@ -92,7 +92,12 @@ describe('ROUND 22 — the Court Mode calendar diary toggle', () => {
   it('My diary is the default; this matter\'s own dates always show; the firm view shows all', () => {
     const calendar = read('src/components/aloa/court/MiniCalendar.tsx');
     expect(calendar).toContain('useState<CalendarDiaryScope>("mine")');
-    expect(calendar).toContain('entry.matterId === matterId || entry.attendeeIds.includes(viewerId)');
+    // ROUND 37 (2026-11-30): My diary ALSO keeps items the viewer CREATED —
+    // the on-the-fly-entry scope fix (owner: "My Diary vs Firm Diary … rather
+    // than showing empty/missing entries when items exist").
+    expect(calendar).toContain('entry.matterId === matterId ||');
+    expect(calendar).toContain('entry.attendeeIds.includes(viewerId) ||');
+    expect(calendar).toContain('entry.createdById === viewerId');
     expect(calendar).toContain('diaryScope === "firm"');
   });
 

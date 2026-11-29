@@ -7,6 +7,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useAccentTheme } from '../../contexts/AccentThemeContext';
 import { ACCENT_THEME_OPTIONS } from '../../utils/accentTheme';
 import { Button } from '../ui';
+import { Select } from '../ui';
+import { getCalendarDayStartHour, setCalendarDayStartHour, DAY_START_HOUR_EVENT, DAY_START_HOUR_OPTIONS, dayStartHourLabel } from '../../utils/calendarPrefs';
 import { useCoreState } from '../../contexts/CoreContext';
 import { useDataActions } from '../../contexts/DataContext';
 import { haptics } from '../../utils/haptics';
@@ -317,6 +319,43 @@ const StartupViewPicker: React.FC = () => {
     );
 };
 
+/** ROUND 37 (owner spec 2026-11-30): the Calendar "Day starts at" setting.
+ *  localStorage-backed (per-device), synced with the week toolbar's copy of
+ *  the same control via DAY_START_HOUR_EVENT. */
+const CalendarDayStartSetting: React.FC = () => {
+    const [hour, setHour] = useState<number>(() => getCalendarDayStartHour());
+
+    React.useEffect(() => {
+        const on = (event: Event) => {
+            setHour((event as CustomEvent).detail?.hour ?? getCalendarDayStartHour());
+        };
+        window.addEventListener(DAY_START_HOUR_EVENT, on);
+        return () => window.removeEventListener(DAY_START_HOUR_EVENT, on);
+    }, []);
+
+    return (
+        <div className="space-y-3">
+            <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-2">Day starts at</label>
+                <div className="max-w-[220px]">
+                    <Select
+                        aria-label="Day starts at"
+                        value={String(hour)}
+                        onChange={(e) => setHour(setCalendarDayStartHour(Number((e.target as HTMLSelectElement).value)))}
+                        options={DAY_START_HOUR_OPTIONS.map((h) => ({ value: String(h), label: dayStartHourLabel(h) }))}
+                    />
+                </div>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+                The Calendar week and day views open at this hour instead of midnight —
+                no scrolling through the empty overnight band to reach your morning
+                fixtures. The full 24-hour grid stays available; scroll up any time.
+                You can also change it from the Calendar's week toolbar.
+            </p>
+        </div>
+    );
+};
+
 const DisplaySettings: React.FC<DisplaySettingsProps> = ({ theme, setTheme, className }) => {
     const { fontSize, setFontSize } = useUI();
     const { currentUser, updateCurrentUser } = useAuth();
@@ -410,6 +449,15 @@ const DisplaySettings: React.FC<DisplaySettingsProps> = ({ theme, setTheme, clas
                     first on your phone.
                 </p>
                 <StartupViewPicker />
+            </SettingsCard>
+
+            {/* ─── Calendar (ROUND 37, 2026-11-30) ───────────────────────
+                The week/day time-grid opens at the user's day-start hour
+                (default 6 AM) instead of midnight. The same control also
+                lives in the week toolbar; both write the same preference
+                and stay in sync via the DAY_START_HOUR_EVENT. */}
+            <SettingsCard title="Calendar" className={className}>
+                <CalendarDayStartSetting />
             </SettingsCard>
 
             {/* ─── Vox & Voice ─────────────────────────────────────────────

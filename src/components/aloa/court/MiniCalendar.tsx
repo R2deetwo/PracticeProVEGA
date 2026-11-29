@@ -13,6 +13,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge, Button } from "../../ui";
+import { getEventTypeColorClass } from "../../../utils/colorUtils";
 import { dayKeyOf, formatDayKeyLong, timeLabelOf } from "./format";
 import { SegmentedToggle } from "./SegmentedToggle";
 
@@ -28,6 +29,14 @@ export interface MiniCalendarEntry {
   /** ROUND 22: who attends this hearing (the event's assignees, else the
    *  matter's) — drives the My diary | Firm diary dot filter. */
   attendeeIds: string[];
+  /** ROUND 37 (owner spec 2026-11-30): the event type's colour name —
+   *  drives the per-type indicator dot (the Dashboard calendar's exact
+   *  grammar: hearings, meetings, deadlines, lease expiries … each
+   *  carry their own colour; multiple types stack as multiple dots). */
+  eventTypeColor?: string;
+  /** ROUND 37: the event's creator — My diary also shows items the
+   *  viewer created themselves (on-the-fly entries with no assignees). */
+  createdById?: string;
 }
 
 interface MiniCalendarProps {
@@ -81,14 +90,20 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
     setSelected(focusDayKey);
   }, [focusDayKey, todayDate]);
 
-  // ROUND 22: the scope filter — this matter's dates always show; other
-  // matters' dots only in Firm diary, or in My diary when the viewer attends.
+  // ROUND 22 → ROUND 37: the scope filter — this matter's dates always
+  // show; other matters' dots in Firm diary, or in My diary when the viewer
+  // attends OR created the item (the 2026-11-30 fix: an on-the-fly entry
+  // with no assignees vanished from My diary even though its creator was
+  // staring right at it — Nov 19's "empty diary" report).
   const visibleEntries = useMemo(
     () =>
       diaryScope === "firm"
         ? entries
         : entries.filter(
-            (entry) => entry.matterId === matterId || entry.attendeeIds.includes(viewerId),
+            (entry) =>
+              entry.matterId === matterId ||
+              entry.attendeeIds.includes(viewerId) ||
+              entry.createdById === viewerId,
           ),
     [entries, diaryScope, matterId, viewerId],
   );
@@ -104,6 +119,24 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
     }
     return map;
   }, [visibleEntries]);
+
+  // ROUND 37: the per-day indicator dots — the Dashboard calendar's exact
+  // grammar. One dot per distinct EVENT TYPE present that day (hearings,
+  // mentions, meetings, deadlines, lease expiries …), coloured by the
+  // type's own palette colour; up to four dots, more types = capped with
+  // the highest-volume four.
+  const dotsForDay = (dayEntries: MiniCalendarEntry[]) => {
+    const seen = new Map<string, string>();
+    for (const entry of dayEntries) {
+      if (!seen.has(entry.purpose)) {
+        seen.set(entry.purpose, entry.eventTypeColor || "");
+      }
+    }
+    return Array.from(seen.entries()).slice(0, 4).map(([purpose, color]) => ({
+      key: purpose,
+      className: color ? getEventTypeColorClass(color) : "bg-zinc-400 dark:bg-zinc-500",
+    }));
+  };
 
   // The revealed day agenda scrolls into view the moment a date is picked
   // (Round 23) — including after a ROUND 25 focus jump.
@@ -164,8 +197,6 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
           const inMonth = date.getMonth() === anchor.getMonth();
           const isToday = key === today;
           const isSelected = key === selected;
-          const own = dayEntries.some((entry) => entry.matterId === matterId);
-          const other = dayEntries.some((entry) => entry.matterId !== matterId);
           return (
             <Button
               key={key}
@@ -186,10 +217,17 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
               }`}
             >
               <span>{date.getDate()}</span>
+              {/* ROUND 37: one dot per distinct EVENT TYPE that day — the
+                  Dashboard calendar's exact colour grammar (hearing /
+                  meeting / deadline / lease-expiry … all read at a glance). */}
               {dayEntries.length ? (
                 <span className="flex h-1.5 items-center gap-0.5" aria-hidden="true">
-                  {own ? <span className={`w-1.5 rounded-full ${isSelected ? "bg-white" : "bg-primary-600 dark:bg-primary-400"}`} /> : null}
-                  {other ? <span className={`w-1.5 rounded-full ${isSelected ? "bg-white/70" : "bg-zinc-400 dark:bg-zinc-500"}`} /> : null}
+                  {dotsForDay(dayEntries).map((dot) => (
+                    <span
+                      key={dot.key}
+                      className={`w-1.5 rounded-full ${dot.className}${isSelected ? " ring-1 ring-white/70" : ""}`}
+                    />
+                  ))}
                 </span>
               ) : (
                 <span className="h-1.5" aria-hidden="true" />
@@ -213,7 +251,13 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
           </div>
           {selectedEntries.length ? (
             <div className="mt-2 space-y-1.5">
-              {selectedEntries.map((entry) => (
+              {/* This matter's own items first, then other matters' — the
+                  clash surface stays scannable while the picked date reads
+                  like a day page. */}
+              {selectedEntries
+                .slice()
+                .sort((left, right) => Number(left.matterId !== matterId) - Number(right.matterId !== matterId))
+                .map((entry) => (
                 <div key={entry.eventId} className="rounded-sm bg-white px-2.5 py-2 dark:bg-zinc-900">
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="min-w-0 flex-1 truncate text-sm font-bold text-strong">{entry.matterTitle}</p>
@@ -226,6 +270,11 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
                   </p>
                 </div>
               ))}
+              {selectedEntries.some((entry) => entry.matterId !== matterId) ? (
+                <p className="pt-0.5 text-2xs text-subtle">
+                  {selectedEntries.filter((entry) => entry.matterId !== matterId).length} from other matters — switch the scope to My diary to see only yours.
+                </p>
+              ) : null}
             </div>
           ) : (
             <p className="mt-2 text-xs text-body">Nothing on the diary for this date.</p>

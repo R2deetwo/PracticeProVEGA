@@ -364,6 +364,31 @@ const MessagesView: React.FC = () => {
     // after the founder has responded. The input is permanently mounted
     // at the bottom of the System Inbox thread.
     const userReplyToFeedback = useMutation(api.feedback.userReplyToFeedback);
+    // ─── DELETE ONE'S OWN SUPPORT MESSAGE (ROUND 37, 2026-11-30) ──────
+    // The user can delete their own messages in the PracticePro Team /
+    // Support Channel thread (root post or their replies). Soft-delete
+    // server-side (audit trail preserved); the founder's messages stay.
+    const deleteFeedbackMessage = useMutation(api.feedback.deleteFeedbackMessage);
+    const handleDeleteSupportMessage = async (feedbackId: string, replyTimestamp?: number) => {
+        const ok = await confirm({
+            title: 'Delete this message?',
+            message: 'This message will be removed from your support thread. PracticePro may retain a copy for audit purposes.',
+            confirmLabel: 'Delete',
+            cancelLabel: 'Cancel',
+            danger: true,
+        });
+        if (!ok) return;
+        try {
+            await deleteFeedbackMessage({
+                feedbackId: feedbackId as any,
+                replyTimestamp,
+                sessionToken: (bearerToken ?? undefined),
+            });
+            addToast('Message deleted.', { type: 'success', duration: 2500 });
+        } catch (e: any) {
+            addToast(e?.message || 'Failed to delete message.', { type: 'error' });
+        }
+    };
     // ─── START A NEW SUPPORT THREAD ───────────────────────────────────
     // 2026-09-14: the PracticePro Team section now always renders; users
     // without an existing thread get this compose box in the System Inbox
@@ -2762,34 +2787,58 @@ const MessagesView: React.FC = () => {
                                                                 Delete thread
                                                             </button>
                                                         </div>
-                                                        {/* User's original feedback — right aligned, primary bubble */}
-                                                        <div className="flex justify-end">
-                                                            <div className="max-w-[75%] bg-primary-600 text-white rounded-2xl rounded-tr-sm px-4 py-3 shadow-sm">
-                                                                {fb.title && <p className="text-2xs font-bold opacity-80 uppercase tracking-wider mb-1">{fb.type || 'Feedback'}</p>}
-                                                                <p className="text-sm leading-relaxed">{fb.message}</p>
-                                                                <p className="text-2xs opacity-70 mt-1">
+                                                        {/* User's original feedback — right aligned.
+                                                            ROUND 37 (owner spec 2026-11-30): the user's own bubble is the
+                                                            SOFT BLUE-GRAY tier (bg-sky-100/80, dark text) — calm against the
+                                                            founder's deep legal navy, per the blue legal/Vega/Komplete brand
+                                                            hierarchy. The root post is deletable by its owner (soft-delete
+                                                            server-side; the placeholder below keeps thread structure). */}
+                                                        <div className="flex items-end justify-end gap-1.5">
+                                                            <div className="max-w-[75%] bg-sky-100/80 text-slate-900 border border-sky-200/80 dark:bg-sky-900/30 dark:text-slate-100 dark:border-sky-800/60 rounded-2xl rounded-tr-sm px-4 py-3 shadow-sm">
+                                                                {fb.title && <p className="text-2xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">{fb.type || 'Feedback'}</p>}
+                                                                {fb.userMessageDeletedAt ? (
+                                                                    <p className="text-sm italic text-slate-400 dark:text-zinc-500 leading-relaxed">You deleted this message.</p>
+                                                                ) : (
+                                                                    <p className="text-sm leading-relaxed">{fb.message}</p>
+                                                                )}
+                                                                <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
                                                                     {fb.timestamp ? new Date(fb.timestamp).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : ''}
                                                                 </p>
                                                             </div>
+                                                            {!fb.userMessageDeletedAt && (
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    type="button"
+                                                                    icon={TrashIcon}
+                                                                    iconOnly
+                                                                    aria-label="Delete this message"
+                                                                    title="Delete this message"
+                                                                    onClick={() => handleDeleteSupportMessage(String(fb._id || (fb as { id?: string }).id))}
+                                                                    className="flex-shrink-0 text-slate-400 hover:text-rose-500 dark:text-zinc-500 dark:hover:text-rose-400"
+                                                                />
+                                                            )}
                                                         </div>
-                                                        {/* Founder reply — left aligned, HIGH-CONTRAST premium styling.
-                                                            Was: bg-emerald-950/30 (30% opacity — barely visible in light mode)
-                                                            Now: bg-emerald-900 dark:bg-emerald-950 (solid dark surface)
-                                                            with white text (#FFFFFF) for WCAG AAA contrast.
-                                                            Relief: border border-emerald-600/30 ring-1 ring-white/10. */}
+                                                        {/* Founder reply — left aligned, deep legal navy.
+                                                            ROUND 37 (owner spec 2026-11-30): the raw green is retired —
+                                                            the founder speaks with the authoritative navy of the
+                                                            blue legal/Vega/Komplete brand (bg-blue-950, white text),
+                                                            clearly apart from the user's soft blue-gray bubble and
+                                                            from bright UI blue. Relief: border-blue-800/60 + a
+                                                            white-on-white ring. */}
                                                         {fb.adminReply && (
                                                             <div className="flex justify-start">
                                                                 <div className="max-w-[75%]">
                                                                     <div className="flex items-center gap-1.5 mb-1">
-                                                                        <span className="text-2xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/40 px-2 py-0.5 rounded-full">
+                                                                        <span className="text-2xs font-black uppercase tracking-wider text-white bg-blue-950 px-2 py-0.5 rounded-full">
                                                                             Founder
                                                                         </span>
                                                                         <span className="text-2xs text-slate-400">Support Channel</span>
                                                                     </div>
-                                                                    <div className="bg-emerald-900 dark:bg-emerald-950 border border-emerald-600/30 shadow-sm ring-1 ring-white/10 dark:ring-black/20 text-white rounded-2xl rounded-tl-sm px-4 py-3">
+                                                                    <div className="bg-blue-950 dark:bg-blue-950 border border-blue-800/60 shadow-sm ring-1 ring-white/10 dark:ring-black/20 text-white rounded-2xl rounded-tl-sm px-4 py-3">
                                                                         <p className="text-sm leading-relaxed whitespace-pre-wrap text-white">{fb.adminReply}</p>
                                                                         {fb.replies && fb.replies.length > 0 && (
-                                                                            <p className="text-2xs text-emerald-300 mt-1">
+                                                                            <p className="text-2xs text-blue-200 mt-1">
                                                                                 {new Date(fb.replies[fb.replies.length - 1].timestamp).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}
                                                                             </p>
                                                                         )}
@@ -2797,30 +2846,47 @@ const MessagesView: React.FC = () => {
                                                                 </div>
                                                             </div>
                                                         )}
-                                                        {/* Additional replies in the thread */}
-                                                        {fb.replies && fb.replies.filter((r: any) => r.adminId !== 'system_auto_reply').map((reply: any, idx: number) => (
-                                                            <div key={idx} className={`flex ${reply.isUserReply ? 'justify-end' : 'justify-start'}`}>
+                                                        {/* Additional replies in the thread.
+                                                            ROUND 37 (2026-11-30): soft-deleted replies are filtered out;
+                                                            the user's own replies carry a delete affordance (founder
+                                                            replies stay); the bubble tiers mirror the pair above —
+                                                            user soft blue-gray, founder deep legal navy. */}
+                                                        {fb.replies && fb.replies.filter((r: any) => r.adminId !== 'system_auto_reply' && !r.isDeleted).map((reply: any, idx: number) => (
+                                                            <div key={idx} className={`flex items-end gap-1.5 ${reply.isUserReply ? 'justify-end' : 'justify-start'}`}>
                                                                 <div className="max-w-[75%]">
                                                                     <div className="flex items-center gap-1.5 mb-1">
                                                                         <span className={`text-2xs font-black uppercase tracking-wider ${
                                                                             reply.isUserReply
                                                                                 ? 'text-primary-600 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/40'
-                                                                                : 'text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/40'
+                                                                                : 'text-white bg-blue-950'
                                                                         } px-2 py-0.5 rounded-full`}>
                                                                             {reply.isUserReply ? 'You' : 'Founder'}
                                                                         </span>
                                                                     </div>
                                                                     <div className={`${
                                                                         reply.isUserReply
-                                                                            ? 'bg-primary-600 text-white rounded-2xl rounded-tr-sm'
-                                                                            : 'bg-emerald-900 dark:bg-emerald-950 border border-emerald-600/30 shadow-sm ring-1 ring-white/10 dark:ring-black/20 text-white rounded-2xl rounded-tl-sm'
+                                                                            ? 'bg-sky-100/80 text-slate-900 border border-sky-200/80 dark:bg-sky-900/30 dark:text-slate-100 dark:border-sky-800/60 rounded-2xl rounded-tr-sm'
+                                                                            : 'bg-blue-950 dark:bg-blue-950 border border-blue-800/60 shadow-sm ring-1 ring-white/10 dark:ring-black/20 text-white rounded-2xl rounded-tl-sm'
                                                                     } px-4 py-3`}>
-                                                                        <p className="text-sm leading-relaxed whitespace-pre-wrap text-white">{reply.message}</p>
-                                                                        <p className={`text-2xs mt-1 ${reply.isUserReply ? 'text-primary-200' : 'text-emerald-300'}`}>
+                                                                        <p className={`text-sm leading-relaxed whitespace-pre-wrap ${reply.isUserReply ? '' : 'text-white'}`}>{reply.message}</p>
+                                                                        <p className={`text-2xs mt-1 ${reply.isUserReply ? 'text-slate-500 dark:text-slate-400' : 'text-blue-200'}`}>
                                                                             {new Date(reply.timestamp).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}
                                                                         </p>
                                                                     </div>
                                                                 </div>
+                                                                {reply.isUserReply && (
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        type="button"
+                                                                        icon={TrashIcon}
+                                                                        iconOnly
+                                                                        aria-label="Delete this message"
+                                                                        title="Delete this message"
+                                                                        onClick={() => handleDeleteSupportMessage(String(fb._id || (fb as { id?: string }).id), Number(reply.timestamp))}
+                                                                        className="flex-shrink-0 text-slate-400 hover:text-rose-500 dark:text-zinc-500 dark:hover:text-rose-400"
+                                                                    />
+                                                                )}
                                                             </div>
                                                         ))}
                                                     </div>

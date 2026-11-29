@@ -208,7 +208,11 @@ describe('ROUND 23 §5 — diary / calendar sync', () => {
 
   it('the matter\u2019s own diary items dot the date picker even when not court-typed (parity with the main calendar)', () => {
     const briefing = read('src/components/aloa/court/MatterBriefing.tsx');
-    expect(briefing).toContain('isCourtCalendarEvent(event) || event.matterId === matter.id');
+    // ROUND 37 (2026-11-30): parity is now FULL — every non-cancelled event
+    // feeds the picker (typed colour dots), not just court items + this
+    // matter\u2019s own. The old court-gated filter is gone.
+    expect(briefing).toContain('event.status !== "Cancelled"');
+    expect(briefing).not.toContain('isCourtCalendarEvent(event) || event.matterId === matter.id');
   });
 
   it('the one-click + Event carries the matter\u2019s court, division and team (the same wiring as the outcome flow)', () => {

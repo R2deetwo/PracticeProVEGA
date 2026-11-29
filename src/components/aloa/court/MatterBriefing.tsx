@@ -13,7 +13,7 @@ import React, { useMemo, useState } from "react";
 import { Badge, Button, SectionErrorBoundary } from "../../ui";
 import type { CalendarEvent, Document, Matter, NotePage } from "../../../types";
 import type { CourtMatter } from "../courtModeUtils";
-import { endorsementOrderMs, isCourtCalendarEvent, SYNTHESIZED_HEARING_ID_PREFIX } from "../courtModeUtils";
+import { endorsementOrderMs, SYNTHESIZED_HEARING_ID_PREFIX } from "../courtModeUtils";
 import { copyToClipboard } from "../../../utils/clipboard";
 import { useUI } from "../../../contexts/UIContext";
 import { formatDayKeyLong, safeDayKeyOf, timeLabelOf } from "./format";
@@ -30,6 +30,14 @@ interface MatterBriefingProps {
   events: CalendarEvent[];
   matters: Matter[];
   nonCourtEvents: CalendarEvent[];
+  /** ROUND 37 (owner spec 2026-11-30): the firm's custom event types —
+   *  name → colour drives the mini-calendar's per-type indicator dots
+   *  (the exact Dashboard grammar). */
+  eventTypes?: { name?: string; color?: string }[];
+  /** ROUND 37: Atrium lease-expiry automations — surfaced on the
+   *  mini-calendar dots with their own distinct colour so property dates
+   *  read alongside court and diary items. */
+  atriumEvents?: CalendarEvent[];
   viewerId: string;
   userNames: Record<string, string>;
   today: string;
@@ -55,6 +63,8 @@ export const MatterBriefing: React.FC<MatterBriefingProps> = ({
   events,
   matters,
   nonCourtEvents,
+  eventTypes,
+  atriumEvents,
   viewerId,
   userNames,
   today,
@@ -94,17 +104,27 @@ export const MatterBriefing: React.FC<MatterBriefingProps> = ({
   const responsibleNames = (matter.assignedUsers || []).map((id) => userNames[id] ?? id);
   const courtLine = [matter.court, matter.judicialDivision, matter.courtRoom].filter(Boolean).join(" · ");
 
-  // Round 21 — the mini-calendar's clash surface: every visible court-type
-  // diary event (Round 22 adds attendeeIds for the My|Firm dot filter).
-  // ROUND 23 (parity): THIS matter's own diary items show too, so the date
-  // picker never disagrees with the main calendar about its own dates.
+  // Round 21 — the mini-calendar's clash surface. ROUND 37 (owner spec
+  // 2026-11-30): the surface now mirrors the Dashboard calendar — EVERY
+  // visible non-cancelled diary item feeds the dots (hearings, mentions,
+  // meetings, deadlines, internal items), each carrying its EVENT-TYPE
+  // colour, plus the Atrium lease-expiry automations with their own
+  // distinct orange. The My|Firm scope toggle still filters attendance.
+  const typeColorByName = useMemo(() => {
+    const map = new Map<string, string | undefined>();
+    for (const type of eventTypes || []) {
+      if (type?.name) map.set(type.name, type.color);
+    }
+    return map;
+  }, [eventTypes]);
   const calendarEntries = useMemo(
     () =>
-      events
-        .filter((event) => event.status !== "Cancelled" && (isCourtCalendarEvent(event) || event.matterId === matter.id))
+      [...(atriumEvents || []), ...events]
+        .filter((event) => event.status !== "Cancelled")
         .map((event) => {
           const eventMatter = matters.find((candidate) => candidate.id === event.matterId);
           const eventAssignees = event.assignedUsers || [];
+          const isAtriumAuto = (event as { source?: string }).source === "atrium_auto";
           return {
             eventId: event.id,
             matterId: event.matterId || "",
@@ -114,9 +134,11 @@ export const MatterBriefing: React.FC<MatterBriefingProps> = ({
             purpose: event.type || "Hearing",
             date: event.date,
             attendeeIds: eventAssignees.length > 0 ? eventAssignees : (eventMatter?.assignedUsers || []),
+            eventTypeColor: isAtriumAuto ? "orange" : typeColorByName.get(event.type),
+            createdById: (event as { created_by?: string }).created_by,
           };
         }),
-    [events, matters],
+    [atriumEvents, events, matters, typeColorByName],
   );
 
   return (

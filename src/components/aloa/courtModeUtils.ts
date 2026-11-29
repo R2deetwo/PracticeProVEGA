@@ -362,12 +362,18 @@ export function getCourtDiary(
     const snippet = lastOrder ? endorsementSnippet(lastOrder.content) : null;
     const matterIsMine = (matter.assignedUsers || []).includes(ctx.viewerId);
     const anyHearingMine = matterEvents.some((event) => (event.assignedUsers || []).includes(ctx.viewerId));
-    const matterInScope = ctx.scope === "firm" || matterIsMine || anyHearingMine;
+    // ROUND 37 (owner spec 2026-11-30): My diary also keeps items the viewer
+    // CREATED — an on-the-fly entry with no assignees previously fell out
+    // of the "mine" scope (the Nov 19 empty-diary report) while Firm diary
+    // still showed it.
+    const anyCreatedMine = matterEvents.some((event) => (event as { created_by?: string }).created_by === ctx.viewerId);
+    const matterInScope = ctx.scope === "firm" || matterIsMine || anyHearingMine || anyCreatedMine;
 
     for (const hearing of courtMatter.upcomingHearings) {
       const event = eventById.get(hearing.id);
       const eventIsMine = (event?.assignedUsers || []).includes(ctx.viewerId);
-      const isMine = matterIsMine || eventIsMine;
+      const eventCreated = (event as { created_by?: string } | undefined)?.created_by === ctx.viewerId;
+      const isMine = matterIsMine || eventIsMine || eventCreated;
       if (ctx.scope === "mine" && !isMine) continue;
       const assignedUserIds =
         event?.assignedUsers && event.assignedUsers.length > 0 ? event.assignedUsers : matter.assignedUsers || [];

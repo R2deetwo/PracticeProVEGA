@@ -5,6 +5,8 @@ import { getEventTypeBadgeClass, getEventTypeColorClass, getInitials, getUserCol
 import { GridIcon, ListIcon, PlusIcon, CalendarIcon, GavelIconLarge, ContactsIcon, ChevronRightIcon, ClockIcon, LockClosedIcon } from '../constants';
 import Tooltip from './Tooltip';
 import { parseDateString, expandRecurringEvents, computeAtriumVirtualEvents } from '../utils/calendarUtils';
+import { getCalendarDayStartHour, setCalendarDayStartHour, DAY_START_HOUR_EVENT, DAY_START_HOUR_OPTIONS, dayStartHourLabel } from '../utils/calendarPrefs';
+import { Select } from './ui';
 import { useCoreState } from '../contexts/CoreContext';
 import { useUI } from '../contexts/UIContext';
 import { useExecutionState } from '../contexts/ExecutionContext';
@@ -488,6 +490,31 @@ export const CalendarView: React.FC = () => {
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const [localViewMode, setLocalViewMode] = useState<'month' | 'week' | 'diary'>(propViewMode);
 
+    // ROUND 37 (owner spec 2026-11-30): the user's day-start hour — the
+    // week/day time-grid opens HERE instead of at midnight. Default 06:00;
+    // editable from the week toolbar (below) and Settings → Calendar.
+    const [dayStartHour, setDayStartHourState] = useState<number>(() => getCalendarDayStartHour());
+    useEffect(() => {
+        const on = (event: Event) => {
+            setDayStartHourState((event as CustomEvent).detail?.hour ?? getCalendarDayStartHour());
+        };
+        window.addEventListener(DAY_START_HOUR_EVENT, on);
+        return () => window.removeEventListener(DAY_START_HOUR_EVENT, on);
+    }, []);
+
+    // ROUND 37: entering the week view (or changing the hour) scrolls the
+    // grid straight to the day-start hour. Layout math: the day columns
+    // start with a 40px sticky header cell and every hour slot is 80px,
+    // so hour H sits at absolute y = 40 + H*80; the -10 sliver keeps a hint
+    // of the previous hour visible and scrolling up stays possible.
+    useEffect(() => {
+        if (localViewMode !== 'week') return;
+        const el = scrollContainerRef.current;
+        if (!el) return;
+        const target = Math.max(0, 40 + dayStartHour * 80 - 10);
+        if (Math.abs(el.scrollTop - target) > 4) el.scrollTop = target;
+    }, [localViewMode, dayStartHour]);
+
     useEffect(() => { setLocalViewMode(propViewMode); }, [propViewMode]);
 
     const selectedDateObj = useMemo(() => parseDateString(selectedDate), [selectedDate]);
@@ -638,6 +665,23 @@ export const CalendarView: React.FC = () => {
                 </div>
                 {/* View switcher + new event */}
                 <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
+                    {/* ROUND 37 (2026-11-30): Day starts at — the user-configurable
+                        day-start hour for the week/day time grid (default 6 AM). A
+                        Select primitive (ratchet: no new raw elements). */}
+                    {localViewMode === 'week' ? (
+                        <Select
+                            aria-label="Day starts at"
+                            title="When the day view starts"
+                            value={String(dayStartHour)}
+                            onChange={(e) => {
+                                const hour = Number((e.target as HTMLSelectElement).value);
+                                setDayStartHourState(setCalendarDayStartHour(hour));
+                            }}
+                            options={DAY_START_HOUR_OPTIONS.map((hour) => ({ value: String(hour), label: dayStartHourLabel(hour) }))}
+                            containerClassName="w-auto flex-shrink-0"
+                            selectClassName="w-auto text-xs font-bold py-1.5 pr-8 pl-3"
+                        />
+                    ) : null}
                     <div className="flex bg-slate-100 dark:bg-zinc-800 p-1 rounded-lg">
                         <button onClick={() => handleViewSwitch('month')} className={`p-1.5 rounded-lg transition-all ${localViewMode === 'month' ? 'bg-white dark:bg-zinc-700 shadow-sm text-primary-600' : 'text-slate-400'}`} aria-label="Month" title="Month">
                             <GridIcon className="w-4 h-4" />

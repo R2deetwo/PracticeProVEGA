@@ -20811,3 +20811,98 @@ preserving the `p-1.5 transition-colors` hit-area grammar).
 **Ship note:** APK builds auto-release on push (build-apk.yml) — the
 owner must install the NEW apk for this fix; production web gets it
 via the targeted Vercel deploy on this sha.
+
+### Round 37 — Vox law-layer confirmed + Calendar 6AM day-start + typed dots everywhere + Messages bubble hierarchy + support-message deletion (2026-11-30)
+
+The owner's message carried three parts: (1) a verbatim Nigerian-legal STT
+prompt found in their notes — "let me know if we have implemented it"; (2)
+"do your best to get us a super feature in aloa and aloa vox — everything
+law"; (3) a five-part objective list across Calendar/Diary and Messages.
+
+**Part 1 — the STT prompt: ALREADY IMPLEMENTED (Round 28, commit series of
+2026-11-28), verified line-for-line and now test-pinned.** The owner's
+notes prompt IS `buildVerbatimPrompt` + `LEGAL_STT_VOCABULARY_HINT` in
+`convex/voiceCapture.ts`: "verbatim speech-to-text transcription engine
+for a Nigerian legal practice", the full litigation vocabulary
+(counsel-never-'council', hearing of motion-never-'emotion', written
+address(es), notice of preliminary objection, originating summons/motion,
+adjournment, coram, suit numbers FHC/L/CS/1234/2024 … SC/234/2025, holding
+brief, leading counsel, locus standi, lis pendens), product-name guards
+(ALOA never Alleva/Aloha/Alleluia; Vox never Fox/Box/Vocks; PracticePro,
+DraftPro, Atrium, Vega), Pidgin-as-spoken, [inaudible], and the
+transcript-only return contract. It is wired into BOTH providers: the
+Whisper `prompt` param (vocabulary biasing — the only surface whisper-1
+exposes) and the Gemini verbatim + diarizing paths. `tests/unit/round37.test.ts`
+now pins all of it against drift. The "Wispr-flow for lawyers" surface it
+feeds — Vox triage, smart-clean tiers, Court Mode dictation, the endorsement
+formatter — is the Round 28 build; unchanged this round.
+
+**Part 3 — the five objective items:**
+
+1. **Day-start 6AM + user-configurable start hour.** The week/day time-grid
+   opened at 12:00 AM (the owner's screenshot showed exactly that — the
+   12AM–5AM dead band). New `src/utils/calendarPrefs.ts`
+   (`practicepro_calendar_day_start_hour`, default 06:00, clamped,
+   localStorage, CustomEvent broadcast); CalendarView scrolls the grid to
+   `40 + hour*80 − 10` on entering week view; a "Day starts at" Select in
+   the week toolbar (mobile-visible, no raw elements — ratchet held 2195)
+   and a Settings → Calendar card with the same control, synced live.
+
+2. **Colour-coded dots, unified across surfaces.** The Court Mode
+   mini-calendar's dots were two-tone (this matter / other matters) — the
+   owner asked for "the exact same color-coded event indicator dots used on
+   the Dashboard calendar". Now: one dot per distinct EVENT TYPE per day
+   (hearing/meeting/deadline/lease expiry …), coloured by the type's own
+   palette colour via `getEventTypeColorClass`, capped at four — the
+   Dashboard grammar. MatterBriefing feeds EVERY non-cancelled visible event
+   (the court-only gate is gone — full parity with the main calendar) and
+   carries each entry's type colour + creator. ALOA Vox's triage date
+   fields (draft rows + quick-schedule form) render the same per-type dots
+   with the day's item count (`dateDots` from QuickCaptureView over expanded
+   events).
+
+3. **My Diary vs Firm Diary fixed.** My-diary scope previously required
+   matter-assignment or event-assignment — an entry created on the fly by
+   the viewer (no assignees) vanished from My diary while Firm diary showed
+   it (the Nov 19 "empty/missing entries" report). Both the mini-calendar
+   filter and `getCourtDiary` now also keep items the viewer CREATED
+   (`created_by === viewerId`). The picked-day agenda groups this matter's
+   items first and labels the rest.
+
+4. **Atrium lease-expiry automations on the calendar surfaces.**
+   `computeAtriumVirtualEvents` (lease expiry, T-30 warning, rent-due)
+   now flows into the Court Mode mini-calendar entries AND the Vox date
+   dots — with their own distinct ORANGE dot so property dates read
+   alongside court and diary items. (The main Calendar already carried
+   them; the drawer/Vox surfaces now match.)
+
+5. **Messages: bubble hierarchy + own-message deletion.**
+   - Own bubbles (support channel AND team chat ChatMessageBubble):
+     harsh saturated `bg-primary-600` → SOFT BLUE-GRAY
+     `bg-sky-100/80 text-slate-900 border border-sky-200/80`
+     (dark: `bg-sky-900/30`, slate-100 text) — dark text, AA legible.
+   - Founder bubbles: raw emerald → DEEP LEGAL NAVY `bg-blue-950` +
+     `border-blue-800/60` + white text; Founder chips go navy; the
+     emerald bubble family is retired in the support thread.
+   - **Deleting one's own messages in PracticePro Team / Support
+     Channel:** new `deleteFeedbackMessage` mutation (soft-delete —
+     audit trail preserved; owner-or-founder session auth; users may
+     delete only their own root message / user replies, matched by the
+     reply's epoch-ms timestamp so client-side auto-reply filtering
+     can't shift the target). UI: trash affordance on every own bubble
+     (always visible — APK has no hover), in-app ConfirmDialog, toast;
+     deleted replies vanish, the deleted root shows "You deleted this
+     message." Team-DM per-message deletion already existed and stays.
+
+**Gates (all green):** tsc 0/0 · eslint 0 errors (74 warnings, baseline
+class) · ui-primitives ratchet held 2195 = baseline (Select/Button
+primitives for the new controls; no raw elements added) · vitest 4357
+passed 1 skipped (round37 test file added: 13 tests; three stale
+Round-22/23 pins updated to the superseding semantics — full-dots parity,
+creator-in-scope, MatterBriefing/MiniCalendar file caps 300 for the typed
+dots + Atrium wiring).
+
+**Ship note:** stacked on Round 36's unpushed matter-card touch fix —
+push is BLOCKED on GitHub auth (the embedded PAT is dead:
+"Invalid username or token"); both rounds ship together the moment a
+fresh PAT lands. No deploys dispatched — nothing left `origin/main`.

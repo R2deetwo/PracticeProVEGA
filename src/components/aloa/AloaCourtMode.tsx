@@ -20,6 +20,8 @@ import { useExecutionState } from "../../contexts/ExecutionContext";
 import { useMatterState } from "../../contexts/MatterContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { useUI } from "../../contexts/UIContext";
+import { useProduct } from "../../contexts/ProductContext";
+import { computeAtriumVirtualEvents } from "../../utils/calendarUtils";
 import { Button, SectionErrorBoundary } from "../ui";
 import { VoxUpsellModal } from "../quickcapture/VoxUpsellModal";
 import { canSeeMatter, todayDayKey } from "./courtModeUtils";
@@ -57,6 +59,7 @@ export const AloaCourtMode: React.FC<AloaCourtModeProps> = ({ onClose, initialMa
   const { coreState, isDataLoaded } = useCoreState();
   const { currentUser } = useAuth();
   const { addToast, navigateTo, openModal } = useUI();
+  const { hasPropertyFeatures } = useProduct();
 
   const viewerId = currentUser?.id || "";
   const viewerName = currentUser?.name || "you";
@@ -247,6 +250,8 @@ export const AloaCourtMode: React.FC<AloaCourtModeProps> = ({ onClose, initialMa
             )}
             events={visibleEventList}
             matters={visibleMatters}
+            eventTypes={coreState.eventTypes || []}
+            atriumEvents={hasPropertyFeatures ? computeAtriumVirtualEvents(coreState.properties || []) : []}
             nonCourtEvents={nonCourtEventsFor(selectedMatter.id, selectedCourtMatter, executionState.events, todayDayKey())}
             viewerId={viewerId}
             userNames={userNames}
