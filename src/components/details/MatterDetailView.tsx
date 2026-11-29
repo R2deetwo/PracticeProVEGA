@@ -2,7 +2,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { MoreVertical, ListChecks } from 'lucide-react';
 import { Matter, WorkflowDefinition, User, Document, Task, TimeEntry, Expense, CalendarEvent, Invoice, CustomEventType, NotePage, ClientMessage, FirmDetails, ModalType, AppMode, Contact, View, TaskStatus, MatterType, AriaChatContext } from '../../types';
-import { ChevronRightIcon, GavelIconLarge, ScalesIcon, CogIcon, TrashIcon, CloudArrowUpIcon, LockClosedIcon, EditIcon, PlusIcon } from '../../constants';
+import { ChevronRightIcon, GavelIconLarge, ScalesIcon, SparklesIcon, CogIcon, TrashIcon, CloudArrowUpIcon, LockClosedIcon, EditIcon, PlusIcon } from '../../constants';
 import { useUI } from '../../contexts/UIContext';
 import { useAloa } from '../../contexts/AloaProvider';
 import { useQuery, useMutation } from "convex/react";
@@ -437,16 +437,6 @@ const MatterDetailViewContent: React.FC = () => {
                             <ChevronRightIcon className="w-3 h-3 rotate-180 mr-1" /> Back
                         </button>
                         <div className="flex items-center gap-1.5">
-                            {/* Open in new tab — desktop only */}
-                            <button
-                                onClick={() => window.open(window.location.href, '_blank')}
-                                className="hidden md:flex items-center justify-center p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
-                                title="Open in new tab"
-                            >
-                                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-                                </svg>
-                            </button>
                             {/* Workflow Progress toggle icon */}
                             <button
                                 onClick={() => setShowWorkflow(v => !v)}
@@ -456,8 +446,19 @@ const MatterDetailViewContent: React.FC = () => {
                                 <ListChecks className="w-4 h-4" />
                             </button>
 
-                            {/* Ask ALOA — opens AI assistant with this matter's context */}
-                            <button
+                            {/* Ask ALOA — opens the AI assistant with this
+                                matter's context. Sparkles = the ALOA copilot brand
+                                mark (same icon as the ALOA FAB); the Scale icon is
+                                RESERVED for Open in Court Mode so the two actions
+                                are never confused side-by-side. Same Button ghost
+                                md iconOnly grammar as Court Mode = matching size,
+                                hover and focus states. */}
+                            <Button
+                                variant="ghost"
+                                size="md"
+                                iconOnly
+                                icon={SparklesIcon}
+                                type="button"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     if (matterData) {
@@ -476,12 +477,10 @@ const MatterDetailViewContent: React.FC = () => {
                                         });
                                     }
                                 }}
-                                className="p-1.5 text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors flex items-center gap-1"
+                                className="p-1.5 text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors flex items-center"
                                 title="Ask ALOA about this matter"
-                                aria-label="Ask ALOA"
-                            >
-                                <ScalesIcon className="w-4 h-4" />
-                            </button>
+                                aria-label="Ask ALOA about this matter"
+                            />
 
                             {/* Round 19 — Court Mode: the diary/endorsement view
                                 for this matter (Vega only, qualifying matters). */}
@@ -514,13 +513,27 @@ const MatterDetailViewContent: React.FC = () => {
                                 {showMoreMenu && (
                                     <>
                                         <div className="fixed inset-0 z-40" onClick={() => setShowMoreMenu(false)} />
-                                        <div className="absolute right-0 top-full mt-1 z-50 min-w-[180px] bg-white dark:bg-zinc-800 rounded-lg shadow-lg border border-slate-200 dark:border-zinc-700 py-1 overflow-hidden">
-                                            <button
+                                        <div className="absolute right-0 top-full mt-1 z-50 min-w-[200px] bg-white dark:bg-zinc-800 rounded-lg shadow-lg border border-slate-200 dark:border-zinc-700 py-1 overflow-hidden">
+                                            {/* ONE shared row grammar for every item (owner spec
+                                                2026-11-29): identical layout, padding, icon slot
+                                                (w-4 h-4 shrink-0), gap-3, and text-sm typography
+                                                so all icons and labels align on a single axis.
+                                                ROOT CAUSE of the old misalignment: the middle rows
+                                                came from <Button> (which injects the default md
+                                                size's px-4 py-2 text-sm, beating the callers' px-3
+                                                text-2xs in Tailwind's lexicographic emission)
+                                                while the first/last rows were raw buttons at
+                                                text-2xs — two sizes and two indents in one menu.
+                                                Only the semantic color tier varies now:
+                                                standard / caution / destructive. */}
+                                            <Button
+                                                variant="bare"
+                                                icon={EditIcon}
                                                 onClick={() => { setShowMoreMenu(false); openModal('editMatter', matterData.id); }}
-                                                className="w-full px-3 py-2.5 text-2xs font-bold text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 text-left flex items-center gap-2"
+                                                className="w-full flex items-center justify-start gap-3 px-4 py-2.5 text-left text-sm font-medium leading-5 transition-colors text-slate-700 hover:bg-slate-50 dark:text-zinc-300 dark:hover:bg-zinc-700"
                                             >
-                                                <EditIcon className="w-3.5 h-3.5 shrink-0" /> Edit Matter
-                                            </button>
+                                                Edit Matter
+                                            </Button>
                                             {/* V3 (V-MATTER-3/15): the lifecycle menu — Close/Reopen
                                                 (validated transitions), Assign Team (single-matter;
                                                 the modal path existed but nothing opened it) and
@@ -528,67 +541,73 @@ const MatterDetailViewContent: React.FC = () => {
                                             {(matterData as any).status === 'Closed' ? (
                                                 <Button
                                                     variant="bare"
-                                                    className="w-full px-3 py-2.5 text-2xs font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 text-left flex items-center gap-2"
                                                     onClick={() => { setShowMoreMenu(false); matterActions.handleReopenMatter(matterData.id).catch(() => {}); }}
+                                                    className="w-full flex items-center justify-start gap-3 px-4 py-2.5 text-left text-sm font-medium leading-5 transition-colors text-slate-700 hover:bg-slate-50 dark:text-zinc-300 dark:hover:bg-zinc-700"
                                                 >
-                                                    <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg> Reopen Matter
+                                                    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg> Reopen Matter
                                                 </Button>
                                             ) : (
                                                 <Button
                                                     variant="bare"
-                                                    className="w-full px-3 py-2.5 text-2xs font-bold text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 text-left flex items-center gap-2"
                                                     onClick={() => { setShowMoreMenu(false); openModal('closeMatter', matterData.id); }}
+                                                    className="w-full flex items-center justify-start gap-3 px-4 py-2.5 text-left text-sm font-medium leading-5 transition-colors text-slate-700 hover:bg-slate-50 dark:text-zinc-300 dark:hover:bg-zinc-700"
                                                 >
-                                                    <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg> Close Matter
+                                                    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg> Close Matter
                                                 </Button>
                                             )}
                                             <Button
                                                 variant="bare"
-                                                className="w-full px-3 py-2.5 text-2xs font-bold text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 text-left flex items-center gap-2"
                                                 onClick={() => { setShowMoreMenu(false); openModal('assignUsers', matterData.id, { item: matterData, itemType: 'Matter', itemTitle: matterData.title }); }}
+                                                className="w-full flex items-center justify-start gap-3 px-4 py-2.5 text-left text-sm font-medium leading-5 transition-colors text-slate-700 hover:bg-slate-50 dark:text-zinc-300 dark:hover:bg-zinc-700"
                                             >
-                                                <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg> Assign Team
+                                                <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg> Assign Team
                                             </Button>
                                             <Button
                                                 variant="bare"
-                                                className="w-full px-3 py-2.5 text-2xs font-bold text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 text-left flex items-center gap-2"
                                                 onClick={() => { setShowMoreMenu(false); openModal('linkContactToMatter', matterData.id); }}
+                                                className="w-full flex items-center justify-start gap-3 px-4 py-2.5 text-left text-sm font-medium leading-5 transition-colors text-slate-700 hover:bg-slate-50 dark:text-zinc-300 dark:hover:bg-zinc-700"
                                             >
-                                                <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg> Link Contacts
+                                                <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg> Link Contacts
                                             </Button>
                                             {canArchiveMatters && (
                                                 <Button
                                                     variant="bare"
-                                                    className="w-full px-3 py-2.5 text-2xs font-bold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 text-left flex items-center gap-2"
                                                     onClick={() => { setShowMoreMenu(false); openModal('archiveMatter', matterData.id); }}
+                                                    className="w-full flex items-center justify-start gap-3 px-4 py-2.5 text-left text-sm font-medium leading-5 transition-colors text-amber-600 hover:bg-amber-50/70 dark:text-amber-400 dark:hover:bg-amber-900/20"
                                                 >
-                                                    <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" /></svg> Archive Matter
+                                                    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" /></svg> Archive Matter
                                                 </Button>
                                             )}
                                             {currentUser?.role === 'Admin' && (
-                                                <button
+                                                <Button
+                                                    variant="bare"
+                                                    icon={CogIcon}
                                                     onClick={() => { setShowMoreMenu(false); openModal('editWorkflow', workflow?.id, { subCategoryName: matterData.subCategory }); }}
-                                                    className="w-full px-3 py-2.5 text-2xs font-bold text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 text-left flex items-center gap-2"
+                                                    className="w-full flex items-center justify-start gap-3 px-4 py-2.5 text-left text-sm font-medium leading-5 transition-colors text-slate-700 hover:bg-slate-50 dark:text-zinc-300 dark:hover:bg-zinc-700"
                                                 >
-                                                    <CogIcon className="w-3.5 h-3.5 shrink-0" /> Edit Workflow
-                                                </button>
+                                                    Edit Workflow
+                                                </Button>
                                             )}
-                                            <button
-                                                onClick={() => { setShowMoreMenu(false); handleTogglePrivacy(); }}
+                                            <div className="border-t border-slate-100 dark:border-zinc-700" />
+                                            <Button
+                                                variant="bare"
                                                 disabled={privacyLoading}
-                                                className={`w-full px-3 py-2.5 text-2xs font-bold hover:bg-slate-50 dark:hover:bg-zinc-700 text-left flex items-center gap-2 ${(matterData as any).isPrivate ? 'text-amber-600 dark:text-amber-400' : 'text-slate-600 dark:text-zinc-300'}`}
+                                                onClick={() => { setShowMoreMenu(false); handleTogglePrivacy(); }}
+                                                className="w-full flex items-center justify-start gap-3 px-4 py-2.5 text-left text-sm font-medium leading-5 transition-colors text-amber-600 hover:bg-amber-50/70 dark:text-amber-400 dark:hover:bg-amber-900/20"
                                             >
-                                                <LockClosedIcon className="w-3.5 h-3.5 shrink-0" />
+                                                <LockClosedIcon className="w-4 h-4 shrink-0" />
                                                 {(matterData as any).isPrivate ? 'Remove Privacy' : 'Make Private'}
-                                                {privacyLoading && <span className="ml-auto text-2xs opacity-60">...</span>}
-                                            </button>
-                                            <div className="my-1 border-t border-slate-100 dark:border-zinc-700" />
-                                            <button
+                                                {privacyLoading && <span className="ml-auto opacity-60" aria-hidden="true">...</span>}
+                                            </Button>
+                                            <div className="border-t border-slate-100 dark:border-zinc-700" />
+                                            <Button
+                                                variant="bare"
+                                                icon={TrashIcon}
                                                 onClick={() => { setShowMoreMenu(false); confirmDelete(); }}
-                                                className="w-full px-3 py-2.5 text-2xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 text-left flex items-center gap-2"
+                                                className="w-full flex items-center justify-start gap-3 px-4 py-2.5 text-left text-sm font-medium leading-5 transition-colors text-red-600 hover:bg-red-50/70 dark:text-red-400 dark:hover:bg-red-900/20"
                                             >
-                                                <TrashIcon className="w-3.5 h-3.5 shrink-0" /> Delete Matter
-                                            </button>
+                                                Delete Matter
+                                            </Button>
                                         </div>
                                     </>
                                 )}

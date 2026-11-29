@@ -378,9 +378,11 @@ const Header: React.FC = React.memo(() => {
             )}
 
             <div className="flex items-center">
-                {/* Mobile: back navigation only (APK layout 2026-11-29, §3.5):
-                    the forward arrow is desktop-only — phones rarely have a
-                    forward stack and the dead slot squeezed the header row. */}
+                {/* Mobile: back + forward (owner direction 2026-11-29: BOTH
+                    nav arrows on phones — forward enables after a back,
+                    mirroring the desktop pair; the earlier forward-hidden
+                    "dead slot" made the header look like it was missing a
+                    control). */}
                 <div className="md:hidden flex items-center -ml-1">
                     {/* SPEC COMPLIANCE — Icon Button Hover Centering:
                         strict flex-center container, p-0, explicit w-9 h-9.
@@ -394,6 +396,14 @@ const Header: React.FC = React.memo(() => {
                         aria-label="Go back"
                     >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
+                    </button>
+                    <button
+                        onClick={goForward}
+                        disabled={!canGoForward}
+                        className={`flex items-center justify-center w-9 h-9 p-0 rounded-lg transition-colors ${canGoForward ? 'hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300 active:bg-slate-200 dark:active:bg-zinc-600' : 'text-slate-300 dark:text-zinc-600'}`}
+                        aria-label="Go forward"
+                    >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
                     </button>
                 </div>
 

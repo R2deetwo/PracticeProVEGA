@@ -20713,3 +20713,48 @@ Review Matter and Close Matter buttons."
 eslint 0 errors · ui-primitives 2200 ≤ 2201 baseline · identity audit
 0 violations · master audit 0 critical (73/100, pre-existing warnings
 unchanged).
+
+### Round 35 — Matter Detail header/⋮ polish, channel-title contrast, mobile forward arrow (2026-11-29)
+
+**Owner spec (four items):**
+
+1. **Matter Detail action bar:** `Open in new tab` removed entirely;
+   Workflow Progress kept as-is. Ask ALOA's icon changed from Scale →
+   **Sparkles** (the ALOA copilot brand mark, same as the FAB) so it is
+   never confused with Open in Court Mode, which now owns the Scale
+   icon exclusively. Ask ALOA also converted to the same `Button ghost
+   md iconOnly` grammar as Court Mode — matching w-9 h-9 dimensions,
+   hover states and focus ring; title/aria-label unified on "Ask ALOA
+   about this matter".
+2. **⋮ dropdown misalignment root cause:** the middle rows came from
+   `<Button variant="bare">` whose default `md` size injects
+   `px-4 py-2 text-sm` — which BEATS the callers' `px-3 text-2xs` in
+   Tailwind's lexicographic emission order — while first/last rows
+   were raw `<button>`s at `text-2xs`: two font sizes (≈14px vs 12px)
+   and two left indents (16px vs 12px) in one menu. Every row now
+   shares ONE grammar: `w-full flex items-center justify-start gap-3
+   px-4 py-2.5 text-left text-sm font-medium leading-5
+   transition-colors` + fixed `w-4 h-4 shrink-0` icon slot —
+   standard `text-slate-700 hover:bg-slate-50` (Edit, Close/Reopen,
+   Assign, Link, Edit Workflow), caution `text-amber-600
+   hover:bg-amber-50/70` (Archive, Remove/Make Private), destructive
+   `text-red-600 hover:bg-red-50/70` (Delete); clean full-width
+   `border-t border-slate-100` dividers (no margins). All raw rows
+   converted to the Button primitive.
+3. **Invisible channel title:** the PracticePro Team support row's
+   title was `text-slate-100` (near-white on white — unreadable) and
+   its hover was a dark `bg-primary-950/40` overlay unique to that row.
+   Now `text-slate-900` (dark:slate-100) + hover aligned to the
+   sibling rows' `hover:bg-slate-50 dark:hover:bg-zinc-800`; the
+   SUPPORT CHANNEL sub-label moved primary-400 → primary-600 for AA
+   contrast in light mode. Sweep of MessagesView/messaging found no
+   other stray light-on-light text (remaining text-white = filled
+   badges / dark: pairs).
+4. **Mobile forward nav arrow restored** (owner direction): both nav
+   arrows now render on phones — forward disabled until a back
+   happens, mirroring the desktop pair (the Phase-3 "dead slot"
+   removal left the header looking like it was missing a control).
+
+**Gates (all green locally):** tsc 0/0 · eslint 0 errors ·
+ui-primitives ratchet 2201 → 2195 (6 raw buttons converted/removed;
+baseline committed) · vitest 4344 passed 1 skipped · vite build OK.

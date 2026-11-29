@@ -1534,7 +1534,7 @@ const MessagesView: React.FC = () => {
                                                             handleMarkNotificationsRead(systemNotifs.map((n: any) => String(n.id || n._id || '')));
                                                         }
                                                     }}
-                                                    className={`py-2 px-3 border-b border-slate-100 dark:border-zinc-800 cursor-pointer transition-all duration-200 hover:bg-primary-950/40 hover:border-primary-500/30 border-l-2 ${selectedInboxId === 'system-inbox' ? 'bg-primary-50 dark:bg-primary-900/20 border-l-primary-500' : 'border-l-transparent'}`}
+                                                    className={`py-2 px-3 border-b border-slate-100 dark:border-zinc-800 cursor-pointer transition-all duration-200 hover:bg-slate-50 dark:hover:bg-zinc-800 hover:border-primary-500/30 border-l-2 ${selectedInboxId === 'system-inbox' ? 'bg-primary-50 dark:bg-primary-900/20 border-l-primary-500' : 'border-l-transparent'}`}
                                                 >
                                                     <div className="flex justify-between items-start mb-1">
                                                         <div className="flex items-center gap-2 min-w-0">
@@ -1544,8 +1544,8 @@ const MessagesView: React.FC = () => {
                                                                 </svg>
                                                             </div>
                                                             <div className="min-w-0">
-                                                                <p className="text-sm font-bold text-slate-100 dark:text-slate-100 font-semibold truncate">PracticePro Team</p>
-                                                                <p className="text-2xs text-primary-400 dark:text-primary-400 font-medium uppercase tracking-wider">Support Channel</p>
+                                                                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 font-semibold truncate">PracticePro Team</p>
+                                                                <p className="text-2xs text-primary-600 dark:text-primary-400 font-medium uppercase tracking-wider">Support Channel</p>
                                                             </div>
                                                         </div>
                                                         {(coreState.notifications || []).filter(n =>

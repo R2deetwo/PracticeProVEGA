@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-11-27T15:02:31.627Z",
+  "generatedAt": "2026-11-29T14:37:58.491Z",
   "totals": {
-    "button": 1601,
+    "button": 1595,
     "input": 403,
     "select": 139,
     "textarea": 58
   },
-  "total": 2201,
+  "total": 2195,
   "files": {
     "src/components/Accordion.tsx": {
       "button": 1
@@ -379,7 +379,7 @@
       "button": 10
     },
     "src/components/details/MatterDetailView.tsx": {
-      "button": 12
+      "button": 6
     },
     "src/components/details/ProceduralComplianceReport.tsx": {
       "button": 2
