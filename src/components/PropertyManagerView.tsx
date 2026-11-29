@@ -152,7 +152,7 @@ const PropertyListItem: React.FC<{
                             </span>
                             <button
                                 onClick={onDelete}
-                                className="opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1 text-slate-300 hover:text-red-500 transition-opacity"
+                                className="opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1 text-slate-400 hover:text-red-500 transition-opacity"
                             >
                                 <TrashIcon className="w-3.5 h-3.5" />
                             </button>

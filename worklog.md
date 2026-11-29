@@ -20676,3 +20676,40 @@ ui-primitives 2201 = baseline.
 identity PASS · design tokens gray=0 roundedXl=74/74 textPx=70 zIndex=0 ·
 ui-primitives 2200 (ratchet DOWN from 2201 — the removed mobile forward
 button) · vite build OK · Playwright layout-viewport 9/9.
+
+### Round 34 — invisible matter-tile actions: group + contrast + breakpoint grammar (2026-11-29)
+
+**Owner report:** "invisible buttons on the matters tiles — cannot see the
+Review Matter and Close Matter buttons."
+
+**Root causes (three stacked):**
+1. `MatterBoardView` MatterCard root had NO `group` class — the
+   InlineMatterReview bell (`sm:opacity-0 sm:group-hover:opacity-100`)
+   was therefore PERMANENTLY invisible at every width ≥640px, hover or
+   not. The list rows and reports rows have `group`; the board card
+   was the one surface that never got it.
+2. The close/reopen/delete action icons on matter rows used
+   `text-slate-300` (#CBD5E1, ~1.5:1 on the white card) — rendered but
+   effectively invisible in light mode. Same token on the Property
+   tile delete icon.
+3. InlineMatterReview used the `sm:` (640px) breakpoint for its
+   hover-reveal while the whole app grammar (MatterList, DocumentList,
+   Header) is `md:` (768px) + `group-focus-within:` — so on 640-768px
+   tablets the bell/actions vanished with no hover to recover them,
+   and keyboard focus never revealed them anywhere.
+
+**Fixes:**
+- MatterCard root: `group` added — board tiles now reveal the review
+  bell on hover exactly like every other tile surface.
+- InlineMatterReview (bell + reminder-pill action row): `sm:` → `md:`
+  and `md:group-focus-within:opacity-100` added; bell keeps its mobile
+  affordance shadow through tablet widths (`shadow-sm md:shadow-none`).
+- MatterList close/reopen/delete + PropertyManagerView delete icons:
+  `text-slate-300` → `text-slate-400` (the app's idle-icon token,
+  ~3:1 on white; hover colors unchanged). Disabled-state tokens
+  untouched (intentionally muted).
+
+**Gates (all green locally):** vitest 4344 passed 1 skipped · tsc 0/0 ·
+eslint 0 errors · ui-primitives 2200 ≤ 2201 baseline · identity audit
+0 violations · master audit 0 critical (73/100, pre-existing warnings
+unchanged).

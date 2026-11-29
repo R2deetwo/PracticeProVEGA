@@ -268,7 +268,7 @@ const MatterCardItem: React.FC<{
                                     aria-label="Reopen this closed matter"
                                     onClick={(e) => { e.stopPropagation(); handleReopenMatter(matter.id).catch(() => {}); }}
                                     title="Reopen this closed matter"
-                                    className="p-1.5 text-slate-300 hover:text-emerald-500 transition-colors opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                                    className="p-1.5 text-slate-400 hover:text-emerald-500 transition-colors opacity-100 md:opacity-0 md:group-hover:opacity-100"
                                 >
                                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                                 </Button>
@@ -279,7 +279,7 @@ const MatterCardItem: React.FC<{
                                     aria-label="Close this matter (checks for unbilled work first)"
                                     onClick={(e) => { e.stopPropagation(); openModal('closeMatter', matter.id); }}
                                     title="Close this matter (checks for unbilled work first)"
-                                    className="p-1.5 text-slate-300 hover:text-primary-600 transition-colors opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                                    className="p-1.5 text-slate-400 hover:text-primary-600 transition-colors opacity-100 md:opacity-0 md:group-hover:opacity-100"
                                 >
                                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
                                 </Button>
@@ -289,7 +289,7 @@ const MatterCardItem: React.FC<{
                                 onClick={handleDelete}
                                 title={canArchiveMatters ? 'Delete / archive matter' : 'Requires Administrator role'}
                                 aria-label={canArchiveMatters ? `Delete or archive matter: ${matter.title}` : 'Requires Administrator role'}
-                                className={`p-1.5 transition-colors ${canArchiveMatters ? 'text-slate-300 hover:text-red-500 opacity-100 md:opacity-0 md:group-hover:opacity-100' : 'text-slate-200 dark:text-zinc-700 cursor-not-allowed'}`}
+                                className={`p-1.5 transition-colors ${canArchiveMatters ? 'text-slate-400 hover:text-red-500 opacity-100 md:opacity-0 md:group-hover:opacity-100' : 'text-slate-200 dark:text-zinc-700 cursor-not-allowed'}`}
                             >
                                 <TrashIcon className="w-3.5 h-3.5" />
                             </button>
