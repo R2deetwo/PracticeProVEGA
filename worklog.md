@@ -20634,3 +20634,45 @@ through ONE pipeline, and every ALOA pane uses one scaffold.
 lint + updated guards included) · tsc 0/0 · identity audit PASS ·
 design tokens gray=0 roundedXl=74/74 textPx=70 zIndex=0 animatePulse=84 ·
 ui-primitives 2201 = baseline.
+
+### Round 33 — APK layout Phases 3-4: Document Preview chrome + header row + viewport harness (2026-11-29)
+
+**Phase 3 (S5, S3, §3.5):**
+- NEW `src/components/layout/MobileDetailHeader.tsx` — the ONE compact
+  mobile header for detail views: row 1 = back chevron + one-line
+  truncated title + icon-only secondary actions + primary icon+label
+  action; row 2 (optional) = one wrapping chips line (px-3 py-2). Built
+  on the ui Button primitive (ratchet-safe).
+- DocumentDetailView (the S5 five-row tower): mobile = MobileDetailHeader
+  (chips: Court Process + status pill; Share primary; edit + full-screen
+  icon-only); desktop header byte-identical behind `hidden md:flex`.
+  SplitMasterDetail gains `detailOwnsMobileHeader` — the generic mobile
+  "Back / title" bar (and its pt-16) is suppressed when the detail view
+  owns the header: exactly ONE back affordance (was two). App.tsx wires
+  it for documents when a detail is selected.
+- App header row (§3.5): forward arrow removed on mobile (dead slot
+  between it and search), row height h-14 on mobile (h-16 desktop).
+- PdfViewer: toolbar title now ONE line (truncate + min-w-[8rem]
+  container — the S3 class fixed for good); the keyboard-hint footer is
+  hidden on touch devices ([@media(hover:none)]:hidden).
+
+**Phase 4 (sweep + lint + matrix):**
+- tests/e2e/layout-viewport.spec.ts (runs in the e2e-smoke CI flow):
+  three profiles — Pixel 7 (412x915 @2.625), iPhone 13 (390x844 @3),
+  and Pixel 7 + simulated native bridge (--native-safe-top: 25px /
+  bottom: 24px) — over the public pages (/, /vega, /atrium). Asserts:
+  real content, no horizontal scroll, no UNCLIPPED element beyond the
+  viewport (intentional clipped marquees excluded), and the inset floor
+  never exceeds 48/34 (the H1 physical-px bug class). 9/9 green
+  (Playwright Chromium).
+- docs/ui-audit/apk-layout/ROUTE_MATRIX.md — per-surface matrix +
+  DEFERRED ledger with file+reason: detail-view headers (matter,
+  contact, property, invoice, receipt) still stack two back bars (the
+  MobileDetailHeader plumbing is in place); authenticated route-matrix
+  CI run needs the seeded staging env; MobileModal standardization;
+  PDF fit-to-width fixture; owner overlay confirmation of the Java fix.
+
+**Gates (all green locally):** vitest 4344 passed 1 skipped · tsc 0/0 ·
+identity PASS · design tokens gray=0 roundedXl=74/74 textPx=70 zIndex=0 ·
+ui-primitives 2200 (ratchet DOWN from 2201 — the removed mobile forward
+button) · vite build OK · Playwright layout-viewport 9/9.

@@ -512,6 +512,11 @@ const MainContent = React.memo(({ onToggleToolkit, isToolkitOpen, onCloseToolkit
                     <ViewWrapper>
                         <SplitMasterDetail
                             title="Document Preview"
+                            // APK layout (2026-11-29): DocumentDetailView owns its
+                            // compact MobileDetailHeader (with the back chevron) —
+                            // suppress the generic mobile Back bar so exactly ONE
+                            // back affordance shows. Only when a detail view exists.
+                            detailOwnsMobileHeader={!!selectedId}
                             isDetailVisible={(view === 'documentDetail' && !!selectedId) || !!localPreviewDoc}
                             onCloseDetail={() => {
                                 if (localPreviewDoc) setLocalPreviewDoc(null);

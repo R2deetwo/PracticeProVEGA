@@ -16,6 +16,12 @@ interface SplitMasterDetailProps {
     isDetailVisible: boolean;
     onCloseDetail: () => void;
     title: string;
+    /** APK layout (2026-11-29, Phase 3.4): set when the DETAIL VIEW renders
+     * its own compact MobileDetailHeader (with the back affordance). The
+     * generic mobile "Back / title" bar is then suppressed so exactly ONE
+     * back shows — the old pairing stacked the bar + the view's breadcrumb
+     * and wasted the top of the phone. */
+    detailOwnsMobileHeader?: boolean;
 }
 
 export const SplitMasterDetail: React.FC<SplitMasterDetailProps> = ({
@@ -23,7 +29,8 @@ export const SplitMasterDetail: React.FC<SplitMasterDetailProps> = ({
     detailContent,
     isDetailVisible,
     onCloseDetail,
-    title
+    title,
+    detailOwnsMobileHeader = false,
 }) => {
     const { activePeers } = useUI();
     const { currentUser } = useAuth();
@@ -57,11 +64,13 @@ export const SplitMasterDetail: React.FC<SplitMasterDetailProps> = ({
                 className={`
                     flex-col h-full flex-1 min-w-0 relative
                     bg-white dark:bg-zinc-900
-                    ${isDetailVisible ? 'flex w-full fixed inset-0 z-20 pt-16 md:pt-0 md:static md:z-0' : 'hidden md:flex'}
+                    ${isDetailVisible ? `flex w-full fixed inset-0 z-20 ${detailOwnsMobileHeader ? '' : 'pt-16'} md:pt-0 md:static md:z-0` : 'hidden md:flex'}
                 `}
             >
-                {/* Mobile Header (Back Button) */}
+                {/* Mobile Header (Back Button) — suppressed when the detail
+                    view owns its mobile header (MobileDetailHeader). */}
                 {/* Presence indicator removed as it now lives in the Global Header */}
+                {!detailOwnsMobileHeader && (
                 <div className="md:hidden flex-shrink-0 flex items-center justify-between px-4 h-16 border-b border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-sm absolute top-0 left-0 right-0 z-30">
                     <div className="flex items-center">
                         <button 
@@ -74,6 +83,7 @@ export const SplitMasterDetail: React.FC<SplitMasterDetailProps> = ({
                         <span className="font-bold truncate text-sm text-slate-900 dark:text-white">{title}</span>
                     </div>
                 </div>
+                )}
                 
                 {/* Desktop Content Container */}
                 <div className="relative flex-1 overflow-hidden flex flex-col">

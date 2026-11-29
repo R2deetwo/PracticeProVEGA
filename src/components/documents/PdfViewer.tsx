@@ -523,9 +523,9 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
                             <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm-1 7V3.5L18.5 9H13z" />
                         </svg>
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-[8rem]">
                         <p
-                            className={`text-xs font-bold whitespace-normal break-words ${
+                            className={`text-xs font-bold truncate ${
                                 isDark ? 'text-zinc-200' : 'text-slate-700 dark:text-zinc-200'
                             }`}
                         >
@@ -779,7 +779,7 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
 
             {/* ─── Bottom hint ─── */}
             <div
-                className={`flex-shrink-0 px-4 py-1.5 border-t text-center ${
+                className={`flex-shrink-0 px-4 py-1.5 border-t text-center [@media(hover:none)]:hidden ${
                     isDark
                         ? 'bg-zinc-900 border-zinc-800'
                         : 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700'
