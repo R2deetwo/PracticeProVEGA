@@ -20906,3 +20906,56 @@ dots + Atrium wiring).
 push is BLOCKED on GitHub auth (the embedded PAT is dead:
 "Invalid username or token"); both rounds ship together the moment a
 fresh PAT lands. No deploys dispatched — nothing left `origin/main`.
+
+### Round 38 — the invisible review/close buttons: the Button PRIMITIVE was eating the icons (2026-11-30)
+
+**Owner report (live screenshot of /matters, production, v1.0.934):** "where
+is the review matter button? where is the close matter button? you have not
+solved that issue." A VLM read of the screenshot ground-truthed the rows:
+checkbox, title, client, stage chip, assignee avatar, trash icon — and NO
+bell, NO close/reopen, NO overflow. Only the delete painted.
+
+**Root cause — one line in `src/components/ui/Button.tsx`:** the primitive
+rendered `{iconOnly ? null : children}`. Round 36 ended the hover-reveal
+correctly, but migrated the matter-row actions to `<Button iconOnly>` with
+the icon passed as JSX CHILDREN — the natural instinct — and the primitive
+silently ate them. The review bell (`InlineMatterReview`) and close/reopen
+(`MatterList`) painted as EMPTY INVISIBLE 28/36px squares; the delete,
+which stayed a raw `<button>` with an svg child, kept painting — exactly
+"i still can only see the delete." The same trap is already documented at
+`sites/vega AppShotLightbox` ("iconOnly ignores children — the old
+child-XIcon painted an empty circle, the real reason the owner read the
+control as invisible"): it was fixed per-call-site there; Round 36 hit the
+same mine because the trap lived in the primitive. Blast radius audited
+across all 24 iconOnly call sites: 3 broken (InlineMatterReview bell,
+MatterList close/reopen, SecurityAccessView back), the other 21 pass the
+`icon` prop correctly.
+
+**Fix — `iconOnly` is a SHAPE, not a content suppressor:** children always
+render. One-line primitive change; zero call-site edits needed — the three
+broken sites paint their icons with no further changes, and the 21 correct
+sites pass no children, so the change is additive-only. The interface doc
+now spells out both icon paths, and the in-component comment carries both
+incident records so the next caller doesn't re-step the mine.
+
+**Tests:** `tests/unit/round38.test.ts` — a DOM-level render harness (repo
+convention: no @testing-library, minimal react-dom + createElement, same as
+useIdleTimer) asserting (1) children paint inside an iconOnly button,
+(2) the `icon` prop path still paints, (3) the labelled path is unchanged,
+(4) the square w-7 h-7 shape contract still applies. Plus a source pin in
+`uiPrimitives.test.ts`: the `iconOnly ? null : children` suppression may
+never return.
+
+**Gates (all green):** tsc 0/0 · eslint 0 errors · ui-primitives ratchet
+held 2195 = baseline (a primitive fix, not a new primitive — no raw
+elements touched) · vitest 4362 passed 1 skipped (+5: 4 render tests + 1
+source pin).
+
+**Also this round — Rounds 36+37 SHIPPED:** the fresh PAT landed, the
+blockade cleared, e6f3c8a8 pushed; CI green (Tests, E2E smoke, CodeQL,
+Staging, APK build-1350); both production deploy workflows dispatched
+(pinned to e6f3c8a8, then re-pinned to 701fd0ad so the live version.json
+carries the fresh APK metadata); live-verified v1.0.934 / build-1350.
+(Sandbox note: a recycled session had also left a stale Sept-2 snapshot at
+tmp/pprepo — archived to `pprepo-stale-sep2-snapshot`, re-cloned from
+origin/main at 701fd0ad before this round's work.)
