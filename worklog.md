@@ -21065,3 +21065,64 @@ to the bot commit b9227429 (Round 34/37 pattern) — Vercel ✓ Convex ✓
 (convex push carries the new documentFolders table + customFolderId field);
 live-verified https://practice-pro-vega.vercel.app/version.json: healthy,
 v1.0.937 / build-1353 / sha b9227429.
+
+### Round 40 — Documents middle panel legibility: flat matter folders + spacious row cards + clean toolbar (2026-12-01)
+
+**Trigger:** owner screenshots (image_72385b/723b85) showed the Round 39
+grid crushing folder names/document titles into 3–4 character fragments
+(`Chi…`, `Pre…`, `KOZ Y -…`), wrapping short words mid-word (`Gene ral`,
+`Clien t`), stacking the Assign action onto three lines (`ASSIGN / TO /
+MATTER`), and a six-pill toolbar fighting for width. Spec: legible names,
+no mid-word breaks, no forced nested subfolders, uncrowded toolbar, clean
+light-mode contrast.
+
+**Flat hierarchy (documentFolderTree.ts):** deleted the five forced
+"01 Pleadings … 05 Drafts" subfolders and the whole subfolder-routing
+apparatus (STANDARD_SUBFOLDERS / routeDocumentToSubfolder /
+mapSubfolderToCategoryId / SubfolderKey / kind:'subfolder'). A matter's
+documents now file DIRECTLY into its `[Party] — [Matter Type]` folder;
+General / Unassigned and root-level custom folders unchanged; every
+placement rule and the zero-loss migration invariant survives (custom →
+matter → General, dangling matterIds fall to General). buildFolderTree
+dropped its categories input (routing gone; search still takes them).
+
+**Rows view becomes the DEFAULT presentation (fileManagerParts.tsx):**
+new FolderRowsContent + FolderRow/DocRow — spacious horizontal cards with a
+clear primary line (slate-900, line-clamp-2 + break-words, never mid-word
+on wide rows) and a clean secondary metadata line (suit pill · count ·
+modified / status badge · date · size). Assign Matter is now a compact
+single-line `whitespace-nowrap` pill (icon + label, never stacked). The
+optional Grid view keeps wide cards only: grid-cols-1 → 2 → 3 → 4 (was
+2/3/4/5 — the cramped-tile root cause), FolderCard title flattened to one
+clean line-clamp-2 label (the nested truncate spans that produced `Chi…`
+are gone), suit pill nowrap. The old compact TABLE list view (and its
+SortHeader) was deleted — sort lives in the toolbar select.
+
+**Toolbar consolidation (DocumentsFileManager.tsx):** one search control
+with the All/Folder scope suffix fused INSIDE the input container, plus one
+compact cluster (sort select · rows/grid switcher · My/All · + New) —
+six pill clusters → two controls. On phones the cluster scrolls
+horizontally (uncrowded, nothing hidden — My/All came back from
+md:hidden). View default flipped grid→rows under a new -v2 localStorage
+key (Round 39 auto-persisted 'grid' on every mount — honoring the old key
+would have kept the cramped tiles). MoveModal flattened: matter folders +
+General + custom only (subfolder expander gone); performMove dropped its
+subfolder→category mapping branch. phaseRoundE upload-flow pin preserved
+(onUploadFiles(Array.from(files), { matterId, categoryId }) unchanged).
+
+**Tests:** round39.test.ts rewritten to the flat architecture — no-subfolder
+invariant (children === [], no `matter:<id>:<sub>` ids anywhere), docs-file-
+directly pins, zero-loss migration unchanged, search updated (category
+matches only — folder-scope semantics preserved), breadcrumb one-hop.
+round39Dom.test.ts rewritten: row-view default harness (folder rows open on
+click; file rows select vs open by pointer mode; Assign Matter single-line
+pill fires), grid-view parity, MoveModal flat destinations + no
+"01 Pleadings" rows, doc-sheet actions unchanged. Source pins
+re-verified: title-wrap + dark-pill pins still in fileManagerParts;
+4385 passed + 1 skipped (was 4388 — five subfolder-routing tests retired,
+flat/rows pins added).
+
+**Gates (all green):** tsc 0/0 · eslint 0 errors · ui-primitives ratchet
+2170 = baseline (table view removal offset by the new search-suffix
+buttons, all on ui/ primitives) · vitest 4385 + 1 skipped · vite production
+build ✓.

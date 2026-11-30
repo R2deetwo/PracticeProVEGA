@@ -2,19 +2,20 @@ import React, { useState } from 'react';
 import { Document } from '../../types';
 import {
     DocumentIcon, LargeFolderIcon, EditIcon, TrashIcon, DownloadIcon, EyeIcon, ShareIcon,
-    ChevronDownIcon, ChevronRightIcon, ArrowsExpandIcon, LinkIcon, UserUploadIcon,
+    ChevronRightIcon, ArrowsExpandIcon, LinkIcon, UserUploadIcon,
     SparklesIcon, ImageIcon, ChartBarIcon, UserCircleIcon,
 } from '../../constants';
 import Tooltip from '../Tooltip';
 import { Button, Input } from '../ui';
-import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '../ui/Table';
 import { formatBytes, formatDateSafe, fileExtensionSafe } from '../../utils/formatting';
-import { FolderNode, STANDARD_SUBFOLDERS } from '../../utils/documentFolderTree';
+import { FolderNode } from '../../utils/documentFolderTree';
 import { Z_CLASS } from '../../overlays/constants';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // fileManagerParts.tsx — presentational building blocks of the Drive-style
-// Documents file manager (Round 39). Everything here is pure UI: callbacks in,
+// Documents file manager (Round 39 build; Round 40 legibility pass 2026-12-01:
+// flat matter folders, spacious row-card default view, wide grid cards,
+// single-line action labels). Everything here is pure UI: callbacks in,
 // pixels out. All tree/data logic lives in documentFolderTree.ts +
 // DocumentsFileManager.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -22,8 +23,12 @@ import { Z_CLASS } from '../../overlays/constants';
 // Light-mode aesthetic per the owner's craft spec: white cards, hairline
 // borders, slate-900 titles, slate-500 metadata. Dark classes preserved.
 const CARD = 'bg-white dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-lg hover:border-primary-400/70 hover:shadow-sm transition-all';
-const GRID_COLS = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3';
+// Round 40: WIDE cards only — cramped 3–5 column tiles truncated titles to
+// 3–4 characters. One column on phones, 2 in small panels, 3–4 max on XL.
+const GRID_COLS = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3';
 const KEBAB = 'p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-zinc-700 transition-colors flex-shrink-0';
+// Every action label stays on ONE line — never stacks into a narrow column.
+const ACTION_NOWRAP = 'whitespace-nowrap';
 
 export const getFileIcon = (fileName: string, mimeType?: string) => {
     const extension = fileExtensionSafe(fileName, '');
@@ -46,7 +51,6 @@ const FOLDER_ICON_COLORS: Record<string, string> = {
     matter: 'text-amber-500',
     general: 'text-slate-400',
     custom: 'text-sky-500',
-    subfolder: 'text-amber-400',
 };
 
 /** Status badge: court processes carry their litigation lifecycle (DRAFT /
@@ -99,7 +103,6 @@ interface FolderCardProps {
 
 const FolderCard: React.FC<FolderCardProps> = ({ node, isDropTarget, onOpen, onMenu, onDropOnFolder }) => {
     const iconColor = FOLDER_ICON_COLORS[node.kind] || 'text-slate-400';
-    const isMatter = node.kind === 'matter';
     return (
         <div
             role="button"
@@ -112,10 +115,7 @@ const FolderCard: React.FC<FolderCardProps> = ({ node, isDropTarget, onOpen, onM
             className={`${CARD} p-3 flex flex-col gap-2 cursor-pointer ${isDropTarget ? 'ring-2 ring-primary-400 border-primary-400' : ''}`}
         >
             <div className="flex items-start justify-between gap-1">
-                <div className="flex items-center gap-2 min-w-0">
-                    <LargeFolderIcon className={`w-7 h-7 ${iconColor} flex-shrink-0`} />
-                    {node.kind === 'general' && <UserCircleIcon className="w-3.5 h-3.5 text-slate-300 absolute" />}
-                </div>
+                <LargeFolderIcon className={`w-7 h-7 ${iconColor} flex-shrink-0`} />
                 <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(); }} className={KEBAB} aria-label="Folder options">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 6h.01M12 12h.01M12 18h.01" />
@@ -123,21 +123,16 @@ const FolderCard: React.FC<FolderCardProps> = ({ node, isDropTarget, onOpen, onM
                 </Button>
             </div>
             <Tooltip text={node.label}>
-                <p className="text-sm font-bold text-slate-900 dark:text-white leading-tight line-clamp-2 break-words">
-                    {isMatter ? (
-                        <>
-                            <span className="block truncate">{node.matter?.title || node.label}</span>
-                            <span className="block text-xs font-semibold text-slate-500 dark:text-zinc-400 truncate">
-                                {node.matter ? `— ${node.matter.subCategory || node.matter.type}` : ''}
-                            </span>
-                        </>
-                    ) : node.label}
+                {/* Round 40: clean line-clamp-2 title on WIDE cards — full
+                    label legible; no inner truncate spans eating party names. */}
+                <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug line-clamp-2 break-words">
+                    {node.label}
                 </p>
             </Tooltip>
             <div className="mt-auto flex flex-wrap items-center gap-1.5 text-3xs text-slate-500 dark:text-zinc-400">
-                {isMatter && node.suitNumber && (
+                {node.suitNumber && (
                     <Tooltip text={node.suitNumber}>
-                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-700 border border-slate-200 dark:border-zinc-600 font-bold max-w-[120px] truncate">
+                        <span className={`${ACTION_NOWRAP} px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-700 border border-slate-200 dark:border-zinc-600 font-bold max-w-[140px] truncate`}>
                             {node.suitNumber}
                         </span>
                     </Tooltip>
@@ -187,7 +182,7 @@ const DocCard: React.FC<DocCardProps> = ({ doc, selected, isTouch, categoryName,
                 </Button>
             </div>
             <Tooltip text={doc.title}>
-                <p className="text-sm font-semibold text-slate-800 dark:text-white leading-tight line-clamp-2 break-words min-h-[2rem]">{doc.title}</p>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white leading-snug line-clamp-2 break-words min-h-[2rem]">{doc.title}</p>
             </Tooltip>
             <div className="mt-auto flex flex-wrap items-center gap-1.5 text-3xs text-slate-500 dark:text-zinc-400">
                 <DocStatusBadge doc={doc} categoryName={categoryName} />
@@ -197,9 +192,10 @@ const DocCard: React.FC<DocCardProps> = ({ doc, selected, isTouch, categoryName,
             {showAssign && onAssignToMatter && (
                 <Button variant="bare" 
                     onClick={(e) => { e.stopPropagation(); onAssignToMatter(); }}
-                    className="w-full mt-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800 text-3xs font-black uppercase tracking-wide hover:bg-primary-100 transition-colors"
+                    className={`${ACTION_NOWRAP} self-start mt-1 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800 text-2xs font-bold hover:bg-primary-100 transition-colors`}
+                    title="Assign to Matter"
                 >
-                    <LinkIcon className="w-3.5 h-3.5" /> Assign to Matter
+                    <LinkIcon className="w-3.5 h-3.5" /> Assign Matter
                 </Button>
             )}
         </div>
@@ -297,68 +293,159 @@ export const FolderGridContent: React.FC<FolderGridContentProps> = ({
     );
 };
 
-// ─── List content (compact table) ───────────────────────────────────────────
+// ─── Row cards (the DEFAULT presentation, Round 40) ───────────────────────
+// Spacious, scannable horizontal rows: clear primary line (title, clean
+// line-clamp-2, never mid-word broken), clean secondary metadata line, and
+// single-line actions. Replaces the cramped compact table.
 
-export interface FolderListContentProps {
+interface FolderRowProps {
+    node: FolderNode;
+    isDropTarget: boolean;
+    onOpen: () => void;
+    onMenu: () => void;
+    onDropOnFolder: () => void;
+}
+
+const FolderRow: React.FC<FolderRowProps> = ({ node, isDropTarget, onOpen, onMenu, onDropOnFolder }) => {
+    const iconColor = FOLDER_ICON_COLORS[node.kind] || 'text-slate-400';
+    return (
+        <div
+            role="button"
+            tabIndex={0}
+            onClick={onOpen}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onOpen(); }}
+            onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
+            onDrop={(e) => { e.preventDefault(); onDropOnFolder(); }}
+            title={node.label}
+            className={`${CARD} flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer ${isDropTarget ? 'ring-2 ring-primary-400 border-primary-400' : ''}`}
+        >
+            <LargeFolderIcon className={`w-6 h-6 ${iconColor} flex-shrink-0`} />
+            <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug line-clamp-2 break-words">{node.label}</p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
+                    {node.suitNumber && (
+                        <Tooltip text={node.suitNumber}>
+                            <span className={`${ACTION_NOWRAP} px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-700 border border-slate-200 dark:border-zinc-600 font-bold max-w-[160px] truncate`}>
+                                {node.suitNumber}
+                            </span>
+                        </Tooltip>
+                    )}
+                    <span className="font-bold">{node.totalDocs} item{node.totalDocs !== 1 ? 's' : ''}</span>
+                    {node.lastModified && <span className="truncate">· modified {formatDateSafe(node.lastModified)}</span>}
+                </div>
+            </div>
+            <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(); }} className={KEBAB} aria-label="Folder options">
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 6h.01M12 12h.01M12 18h.01" />
+                </svg>
+            </Button>
+        </div>
+    );
+};
+
+interface DocRowProps {
+    doc: Document;
+    selected: boolean;
+    isTouch: boolean;
+    categoryName?: string;
+    showAssign?: boolean;
+    onSelect: () => void;
+    onOpen: () => void;
+    onMenu: () => void;
+    onAssignToMatter?: () => void;
+    onDragStart?: () => void;
+    onDragEnd?: () => void;
+    matterHint?: string;
+}
+
+export const DocRow: React.FC<DocRowProps> = ({ doc, selected, isTouch, categoryName, showAssign, onSelect, onOpen, onMenu, onAssignToMatter, onDragStart, onDragEnd, matterHint }) => {
+    const fileName = doc.file?.name || doc.title;
+    return (
+        <div
+            draggable={!isTouch && !!onDragStart}
+            onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; onDragStart?.(); }}
+            onDragEnd={onDragEnd}
+            onClick={() => (isTouch ? onOpen() : onSelect())}
+            onDoubleClick={onOpen}
+            title={doc.title}
+            className={`${CARD} flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer ${selected ? 'ring-2 ring-primary-400 border-primary-400' : ''}`}
+        >
+            {getFileIcon(fileName, doc.file?.type)}
+            <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white leading-snug line-clamp-2 break-words">{doc.title}</p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
+                    <DocStatusBadge doc={doc} categoryName={categoryName} />
+                    {matterHint && <span className="truncate">{matterHint}</span>}
+                    {doc.analysisState === 'complete' && <SparklesIcon className="w-3 h-3 text-purple-500 flex-shrink-0" />}
+                    <span className="whitespace-nowrap">{formatDateSafe(doc.dateFiled)}</span>
+                    {doc.file && <span className="flex-shrink-0 whitespace-nowrap">· {formatBytes(doc.file.size)}</span>}
+                </div>
+            </div>
+            {showAssign && onAssignToMatter && (
+                <Button variant="bare" 
+                    onClick={(e) => { e.stopPropagation(); onAssignToMatter(); }}
+                    className={`${ACTION_NOWRAP} flex-shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800 text-2xs font-bold hover:bg-primary-100 transition-colors`}
+                    title="Assign to Matter"
+                >
+                    <LinkIcon className="w-3.5 h-3.5" /> Assign Matter
+                </Button>
+            )}
+            <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(); }} className={KEBAB} aria-label="More options">
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 6h.01M12 12h.01M12 18h.01" />
+                </svg>
+            </Button>
+        </div>
+    );
+};
+
+export interface FolderRowsContentProps {
     current: FolderNode;
     visibleFolders: FolderNode[];
     docFiles: Document[];
     selectedDocId: string | null;
     isTouch: boolean;
+    dragDocId: string | null;
+    dropTargetId: string | null;
     categoryName: (id?: string) => string | undefined;
     matterLabel: string;
-    sortKey: 'name' | 'modified';
-    sortDir: 'asc' | 'desc';
-    onToggleSort: (key: 'name' | 'modified') => void;
     onOpenFolder: (node: FolderNode) => void;
     onSelect: (doc: Document) => void;
     onOpen: (doc: Document) => void;
     onMenu: (doc: Document) => void;
     onFolderMenu: (node: FolderNode) => void;
+    onDragStart: (docId: string) => void;
+    onDropOnFolder: (docId: string, node: FolderNode) => void;
+    setDropTargetId: (id: string | null) => void;
     onAssignToMatter: (doc: Document) => void;
 }
 
-const SortHeader: React.FC<{ label: string; sortKey: string; activeKey: string; dir: 'asc' | 'desc'; onToggle: () => void; className?: string }> = ({ label, sortKey, activeKey, dir, onToggle, className }) => (
-    <TableHead sortable onClick={onToggle} className={`text-left ${className || ''}`}>
-        <span className={`inline-flex items-center gap-1 font-black ${sortKey === activeKey ? 'text-primary-600 dark:text-primary-400' : 'text-slate-400 hover:text-slate-600'}`}>
-            {label}
-            {sortKey === activeKey && <ChevronDownIcon className={`w-3 h-3 transition-transform ${dir === 'asc' ? 'rotate-180' : ''}`} />}
-        </span>
-    </TableHead>
-);
-
-export const FolderListContent: React.FC<FolderListContentProps> = ({
-    current, visibleFolders, docFiles, selectedDocId, isTouch, categoryName, matterLabel,
-    sortKey, sortDir, onToggleSort, onOpenFolder, onSelect, onOpen, onMenu, onFolderMenu, onAssignToMatter,
+export const FolderRowsContent: React.FC<FolderRowsContentProps> = ({
+    current, visibleFolders, docFiles, selectedDocId, isTouch, dragDocId, dropTargetId,
+    categoryName, matterLabel, onOpenFolder, onSelect, onOpen, onMenu, onFolderMenu,
+    onDragStart, onDropOnFolder, setDropTargetId, onAssignToMatter,
 }) => {
+    const [dragOverFolder, setDragOverFolder] = useState<string | null>(null);
     const showAssign = current.kind === 'general' || current.kind === 'root';
     return (
         <div className="pb-24">
             {visibleFolders.length > 0 && (
-                <div className="mb-4">
-                    <SectionLabel label={current.kind === 'root' ? 'Folders' : 'Subfolders'} count={visibleFolders.length} />
-                    <div className="space-y-1">
+                <div className="mb-5">
+                    <SectionLabel
+                        label={current.kind === 'root' ? 'Folders' : 'Subfolders'}
+                        count={visibleFolders.length}
+                        hint={current.kind === 'root' ? `auto-organized by ${matterLabel.toLowerCase()}` : undefined}
+                    />
+                    <div className="space-y-2">
                         {visibleFolders.map(node => (
-                            <div key={node.id} className={`flex items-center gap-3 p-3 ${CARD} cursor-pointer group`}>
-                                <Button variant="bare"  onClick={() => onOpenFolder(node)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
-                                    <LargeFolderIcon className={`w-5 h-5 ${FOLDER_ICON_COLORS[node.kind] || 'text-slate-400'} flex-shrink-0`} />
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{node.label}</p>
-                                        <p className="text-3xs text-slate-500 dark:text-zinc-400 truncate">
-                                            {node.suitNumber ? `${node.suitNumber} · ` : ''}{node.totalDocs} item{node.totalDocs !== 1 ? 's' : ''}
-                                            {node.lastModified ? ` · modified ${formatDateSafe(node.lastModified)}` : ''}
-                                        </p>
-                                    </div>
-                                    {node.kind === 'matter' && node.children.length > 0 && (
-                                        <span className="text-2xs text-slate-400 flex-shrink-0 hidden sm:inline">{node.children.length} subfolders</span>
-                                    )}
-                                </Button>
-                                <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onFolderMenu(node); }} className={KEBAB} aria-label="Folder options">
-                                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6h.01M12 12h.01M12 18h.01" />
-                                    </svg>
-                                </Button>
-                            </div>
+                            <FolderRow
+                                key={node.id}
+                                node={node}
+                                isDropTarget={(dropTargetId || dragOverFolder) === node.id && !!dragDocId}
+                                onOpen={() => onOpenFolder(node)}
+                                onMenu={() => onFolderMenu(node)}
+                                onDropOnFolder={() => { setDragOverFolder(null); if (dragDocId) onDropOnFolder(dragDocId, node); }}
+                            />
                         ))}
                     </div>
                 </div>
@@ -366,70 +453,23 @@ export const FolderListContent: React.FC<FolderListContentProps> = ({
             {docFiles.length > 0 ? (
                 <div>
                     <SectionLabel label="Files" count={docFiles.length} />
-                    <div className="overflow-x-auto custom-scrollbar border border-slate-200 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800/60">
-                        <Table density="compact">
-                            <TableHeader className="bg-slate-50 dark:bg-zinc-900/60 border-b border-slate-200 dark:border-zinc-700">
-                                <tr>
-                                    <SortHeader label="Name" sortKey={sortKey} activeKey="name" dir={sortDir} onToggle={() => onToggleSort('name')} className="!px-2" />
-                                    <SortHeader label={`${matterLabel} / Party`} sortKey={sortKey} activeKey="matter" dir={sortDir} onToggle={() => onToggleSort('name')} className="hidden md:table-cell !px-2" />
-                                    <TableHead className="hidden sm:table-cell !px-2">Category / Status</TableHead>
-                                    <SortHeader label="Last Modified" sortKey={sortKey} activeKey="modified" dir={sortDir} onToggle={() => onToggleSort('modified')} className="hidden sm:table-cell !px-2" />
-                                    <TableHead className="w-10 !px-1" />
-                                </tr>
-                            </TableHeader>
-                            <TableBody>
-                                {docFiles.map(doc => {
-                                    const mId = doc.matterId || doc.matter?.id;
-                                    const selected = selectedDocId === doc.id;
-                                    return (
-                                        <TableRow
-                                            key={doc.id}
-                                            hover
-                                            className={`cursor-pointer ${selected ? 'bg-primary-50/60 dark:bg-primary-900/20' : ''}`}
-                                            onClick={() => (isTouch ? onOpen(doc) : onSelect(doc))}
-                                            onDoubleClick={() => onOpen(doc)}
-                                        >
-                                            <TableCell className="!px-2 !py-2.5">
-                                                <div className="flex items-center gap-2 min-w-0 max-w-[260px]">
-                                                    {getFileIcon(doc.file?.name || doc.title, doc.file?.type)}
-                                                    <Tooltip text={doc.title}>
-                                                        <span className="text-sm font-semibold text-slate-800 dark:text-zinc-100 truncate">{doc.title}</span>
-                                                    </Tooltip>
-                                                    {doc.analysisState === 'complete' && <SparklesIcon className="w-3 h-3 text-purple-500 flex-shrink-0" />}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="hidden md:table-cell !px-2 !py-2.5">
-                                                {mId ? (
-                                                    <span className="text-xs text-slate-500 dark:text-zinc-400 truncate">{doc.matter?.title || mId}</span>
-                                                ) : showAssign ? (
-                                                    <Button variant="bare" 
-                                                        onClick={(e) => { e.stopPropagation(); onAssignToMatter(doc); }}
-                                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-3xs font-black uppercase border bg-primary-50 text-primary-700 border-primary-200 dark:bg-primary-900/30 dark:text-primary-300 dark:border-primary-800"
-                                                    >
-                                                        <LinkIcon className="w-3 h-3" /> Assign
-                                                    </Button>
-                                                ) : (
-                                                    <span className="text-xs text-slate-300 dark:text-zinc-600">—</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="hidden sm:table-cell !px-2 !py-2.5">
-                                                <DocStatusBadge doc={doc} categoryName={categoryName(doc.categoryId)} />
-                                            </TableCell>
-                                            <TableCell className="hidden sm:table-cell !px-2 !py-2.5">
-                                                <span className="text-xs text-slate-500 dark:text-zinc-400 whitespace-nowrap">{formatDateSafe(doc.dateFiled)}</span>
-                                            </TableCell>
-                                            <TableCell className="w-10 !px-1 !py-1.5">
-                                                <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(doc); }} className={KEBAB} aria-label="More options">
-                                                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6h.01M12 12h.01M12 18h.01" />
-                                                    </svg>
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })}
-                            </TableBody>
-                        </Table>
+                    <div className="space-y-2">
+                        {docFiles.map(doc => (
+                            <DocRow
+                                key={doc.id}
+                                doc={doc}
+                                selected={selectedDocId === doc.id}
+                                isTouch={isTouch}
+                                categoryName={categoryName(doc.categoryId)}
+                                showAssign={showAssign && !doc.matterId && !doc.matter}
+                                onSelect={() => onSelect(doc)}
+                                onOpen={() => onOpen(doc)}
+                                onMenu={() => onMenu(doc)}
+                                onAssignToMatter={() => onAssignToMatter(doc)}
+                                onDragStart={() => onDragStart(doc.id)}
+                                onDragEnd={() => { setDragOverFolder(null); setDropTargetId(null); }}
+                            />
+                        ))}
                     </div>
                 </div>
             ) : visibleFolders.length === 0 ? (
@@ -439,6 +479,11 @@ export const FolderListContent: React.FC<FolderListContentProps> = ({
                     <p className="text-xs text-slate-400 mt-1">Upload a file or create a document with + New.</p>
                 </div>
             ) : null}
+            {dragDocId && (
+                <p className="fixed bottom-2 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-slate-900/85 text-white text-xs font-bold pointer-events-none">
+                    Drag onto a folder to move the file
+                </p>
+            )}
         </div>
     );
 };
@@ -449,7 +494,7 @@ export interface SearchResultsProps {
     hits: { doc: Document; field: string }[];
     folderHits: FolderNode[];
     docs: Document[];
-    view: 'grid' | 'list';
+    view: 'grid' | 'rows';
     selectedDocId: string | null;
     isTouch: boolean;
     categoryName: (id?: string) => string | undefined;
@@ -469,14 +514,14 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ hits, folderHits, 
             {folderHits.length > 0 && (
                 <div>
                     <SectionLabel label="Matching Folders" count={folderHits.length} />
-                    <div className="space-y-1">
+                    <div className="space-y-2">
                         {folderHits.map(node => (
                             <Button variant="bare"  key={node.id} onClick={() => onOpenFolder(node)}
-                                className={`w-full flex items-center gap-3 p-3 ${CARD} text-left`}>
+                                className={`w-full flex items-center gap-3 p-3 sm:px-4 ${CARD} text-left`}>
                                 <LargeFolderIcon className={`w-5 h-5 ${FOLDER_ICON_COLORS[node.kind] || 'text-slate-400'} flex-shrink-0`} />
                                 <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{node.label}</p>
-                                    <p className="text-3xs text-slate-500 dark:text-zinc-400 truncate">
+                                    <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug line-clamp-2 break-words">{node.label}</p>
+                                    <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">
                                         {node.suitNumber ? `${node.suitNumber} · ` : ''}{node.totalDocs} item{node.totalDocs !== 1 ? 's' : ''}
                                     </p>
                                 </div>
@@ -511,21 +556,19 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ hits, folderHits, 
                         ))}
                     </div>
                 ) : (
-                    <div className="space-y-1">
+                    <div className="space-y-2">
                         {hits.map(h => (
-                            <Button variant="bare"  key={h.doc.id}
-                                onClick={() => (isTouch ? onOpen(h.doc) : onSelect(h.doc))}
-                                onDoubleClick={() => onOpen(h.doc)}
-                                className={`w-full flex items-center gap-3 p-3 ${CARD} text-left ${selectedDocId === h.doc.id ? 'ring-2 ring-primary-400 border-primary-400' : ''}`}>
-                                {getFileIcon(h.doc.file?.name || h.doc.title, h.doc.file?.type)}
-                                <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-semibold text-slate-800 dark:text-zinc-100 truncate">{h.doc.title}</p>
-                                    <p className="text-3xs text-slate-500 dark:text-zinc-400 truncate">
-                                        {formatDateSafe(h.doc.dateFiled)}{h.doc.file ? ` · ${formatBytes(h.doc.file.size)}` : ''}
-                                    </p>
-                                </div>
-                                <span className="text-2xs font-bold text-primary-500 flex-shrink-0 hidden sm:inline">{fieldLabel[h.field]}</span>
-                            </Button>
+                            <DocRow
+                                key={h.doc.id}
+                                doc={h.doc}
+                                selected={selectedDocId === h.doc.id}
+                                isTouch={isTouch}
+                                categoryName={categoryName(h.doc.categoryId)}
+                                onSelect={() => onSelect(h.doc)}
+                                onOpen={() => onOpen(h.doc)}
+                                onMenu={() => onMenu(h.doc)}
+                                matterHint={fieldLabel[h.field]}
+                            />
                         ))}
                     </div>
                 )}
@@ -665,13 +708,7 @@ export interface MoveModalProps {
 }
 
 export const MoveModal: React.FC<MoveModalProps> = ({ doc, tree, mattersOnly, onClose, onMove }) => {
-    const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const [filter, setFilter] = useState('');
-    const toggle = (id: string) => setExpanded(prev => {
-        const next = new Set(prev);
-        if (next.has(id)) next.delete(id); else next.add(id);
-        return next;
-    });
     const q = filter.trim().toLowerCase();
     const matterNodes = tree.children.filter(n => n.kind === 'matter');
     const general = tree.children.find(n => n.kind === 'general');
@@ -680,11 +717,10 @@ export const MoveModal: React.FC<MoveModalProps> = ({ doc, tree, mattersOnly, on
         ? matterNodes.filter(n => n.label.toLowerCase().includes(q) || (n.suitNumber || '').toLowerCase().includes(q))
         : matterNodes;
 
-    const Row: React.FC<{ node: FolderNode; indent?: number; bold?: boolean }> = ({ node, indent = 0, bold }) => (
+    const Row: React.FC<{ node: FolderNode; bold?: boolean }> = ({ node, bold }) => (
         <Button variant="bare" 
             onClick={() => onMove(node)}
             className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-left transition-colors hover:bg-primary-50 dark:hover:bg-primary-900/20 ${bold ? 'font-bold' : ''}`}
-            style={{ paddingLeft: `${indent * 16 + 12}px` }}
         >
             <LargeFolderIcon className={`w-4 h-4 flex-shrink-0 ${FOLDER_ICON_COLORS[node.kind] || 'text-slate-400'}`} />
             <span className="flex-1 min-w-0 truncate text-sm text-slate-700 dark:text-zinc-200">{node.label}</span>
@@ -704,36 +740,7 @@ export const MoveModal: React.FC<MoveModalProps> = ({ doc, tree, mattersOnly, on
             <div className="max-h-80 overflow-y-auto custom-scrollbar border border-slate-200 dark:border-zinc-700 rounded-lg p-1.5 space-y-0.5">
                 <p className="px-3 py-1.5 text-2xs font-black uppercase tracking-widest text-slate-400">Matter folders</p>
                 {filteredMatterNodes.length === 0 && <p className="px-3 py-2 text-xs text-slate-400 italic">No matters match "{filter}".</p>}
-                {filteredMatterNodes.map(node => (
-                    <div key={node.id}>
-                        <div className="flex items-center">
-                            <Button variant="bare"  onClick={() => onMove(node)} className="flex-1 min-w-0 text-left" title={`File at the ${node.label} level`}>
-                                <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg transition-colors hover:bg-primary-50 dark:hover:bg-primary-900/20">
-                                    <LargeFolderIcon className="w-4 h-4 text-amber-500 flex-shrink-0" />
-                                    <span className="flex-1 min-w-0 truncate text-sm font-bold text-slate-700 dark:text-zinc-200">{node.label}</span>
-                                    {node.suitNumber && <span className="text-2xs text-slate-400 flex-shrink-0 hidden sm:inline">{node.suitNumber}</span>}
-                                </div>
-                            </Button>
-                            <Button variant="bare"  onClick={() => toggle(node.id)} className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-700" aria-label="Toggle subfolders" title="Pick a standard subfolder">
-                                <ChevronDownIcon className={`w-4 h-4 transition-transform ${expanded.has(node.id) ? '' : '-rotate-90'}`} />
-                            </Button>
-                        </div>
-                        {expanded.has(node.id) && (
-                            <div className="space-y-0.5 pb-1">
-                                {STANDARD_SUBFOLDERS.map(sub => (
-                                    <Row key={`${node.id}:${sub.key}`} node={{
-                                        id: `${node.id}:${sub.key}`,
-                                        kind: 'subfolder',
-                                        label: sub.label,
-                                        matter: node.matter,
-                                        subKey: sub.key,
-                                        docs: [], totalDocs: 0, children: [],
-                                    } as FolderNode} indent={1} />
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                ))}
+                {filteredMatterNodes.map(node => <Row key={node.id} node={node} bold />)}
                 {!mattersOnly && (
                     <>
                         <p className="px-3 py-1.5 mt-2 text-2xs font-black uppercase tracking-widest text-slate-400">Other destinations</p>
@@ -743,7 +750,7 @@ export const MoveModal: React.FC<MoveModalProps> = ({ doc, tree, mattersOnly, on
                 )}
             </div>
             <p className="mt-3 text-xs text-slate-400">
-                Moving files a matter folder keeps them linked to that matter; moving to General / Unassigned clears the link.
+                Moving a file into a matter folder keeps it linked to that matter; moving to General / Unassigned clears the link.
             </p>
             <div className="flex justify-end mt-4">
                 <Button variant="bare"  onClick={onClose} className="px-4 py-2 text-sm font-bold rounded-lg bg-slate-100 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-200">Cancel</Button>

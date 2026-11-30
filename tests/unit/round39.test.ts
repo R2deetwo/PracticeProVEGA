@@ -1,22 +1,23 @@
 /**
- * round39.test.ts — Documents → Google Drive-style file manager (2026-12-01).
+ * round39.test.ts — Documents → Google Drive-style file manager
+ * (Round 39 build; Round 40 flattening 2026-12-01).
  *
  * Owner spec: auto-generated matter folders `[Party Name] — [Matter Type]`
- * with suit-number/count/last-modified pills, five standard subfolders
- * (01 Pleadings… 05 Drafts), a General / Unassigned folder, custom folders,
- * auto-labeling `[Party] - [DocType] - [YYYY-MM-DD]`, scoped search, and —
- * critically — ZERO-LOSS backward compatibility: every existing document
- * must land somewhere on first paint with no migration step.
+ * with suit-number/count/last-modified pills, a General / Unassigned folder,
+ * custom folders, auto-labeling `[Party] - [DocType] - [YYYY-MM-DD]`, scoped
+ * search, and — critically — ZERO-LOSS backward compatibility: every existing
+ * document must land somewhere on first paint with no migration step.
  *
- * These tests pin the tree-building and routing invariants that the whole
- * UX stands on (src/utils/documentFolderTree.ts).
+ * Round 40: the hierarchy is FLAT — a matter's documents sit DIRECTLY inside
+ * its folder (no forced "01 Pleadings … 05 Drafts" subfolders, no
+ * category→subfolder routing). These tests pin the flat tree invariants.
  */
 import { describe, it, expect } from 'vitest';
 import {
-    buildFolderTree, flattenTree, breadcrumbNodes, routeDocumentToSubfolder,
+    buildFolderTree, flattenTree, breadcrumbNodes,
     autoLabelDocumentTitle, isUntitledTitle, searchDocuments, searchFolders,
-    mapSubfolderToCategoryId, matterFolderLabel, matterTypeLabel,
-    resolveDocumentMatter, STANDARD_SUBFOLDERS,
+    matterFolderLabel, matterTypeLabel,
+    resolveDocumentMatter,
 } from '../../src/utils/documentFolderTree';
 import { Document, Matter, MatterType, MatterStatus, BillingModel } from '../../src/types';
 
@@ -60,14 +61,14 @@ const CATS = [
     { id: 'cat_clients', name: 'Client Documents' },
 ];
 
-const build = (documents: Document[], matters: Matter[], customFolders: any[] = [], categories = CATS) =>
-    buildFolderTree({ documents, matters, customFolders, categories });
+const build = (documents: Document[], matters: Matter[], customFolders: any[] = []) =>
+    buildFolderTree({ documents, matters, customFolders });
 
 const findNode = (root: any, id: string) => flattenTree(root).get(id);
 
 // ─── Folder architecture & auto-labeling ────────────────────────────────────
 
-describe('Round 39 — folder architecture', () => {
+describe('Round 40 — flat folder architecture', () => {
     it('auto-generates one [Party] — [Matter Type] folder per matter, with suit number + counts + last-modified', () => {
         const m = matter();
         const d1 = doc({ id: 'd1', matterId: 'm1', dateFiled: '2026-11-20' });
@@ -91,70 +92,42 @@ describe('Round 39 — folder architecture', () => {
         expect(matterTypeLabel(m)).toBe('Tenancy & Possession');
     });
 
-    it('always includes General / Unassigned and the five standard subfolders in every matter folder', () => {
-        const tree = build([doc()], [matter()]);
-        expect(findNode(tree, 'general')!.label).toBe('General / Unassigned');
-        for (const sub of STANDARD_SUBFOLDERS) {
-            expect(findNode(tree, `matter:m1:${sub.key}`)).toBeTruthy();
-        }
-        expect(STANDARD_SUBFOLDERS.map(s => s.label)).toEqual([
-            '01 Pleadings & Court Processes',
-            '02 Contracts & Agreements',
-            '03 Correspondence & Notices',
-            '04 Evidence & Exhibits',
-            '05 Drafts & Working Files',
-        ]);
+    it('keeps matter folders FLAT: documents sit directly inside, no forced subfolders', () => {
+        const m = matter();
+        const d1 = doc({ id: 'a', matterId: 'm1', title: 'Statement of Claim' });
+        const d2 = doc({ id: 'b', matterId: 'm1', title: 'Tenancy Agreement.pdf', categoryId: 'doc_agreements' });
+        const d3 = doc({ id: 'c', matterId: 'm1', title: 'Tax computation sheet', categoryId: 'cat_clients' });
+        const tree = build([d1, d2, d3], [m]);
+
+        const node = findNode(tree, 'matter:m1')!;
+        // No nested subfolder nodes of any shape — every doc is a direct child.
+        expect(node.children).toEqual([]);
+        expect(node.docs.map(d => d.id).sort()).toEqual(['a', 'b', 'c']);
+        expect(node.totalDocs).toBe(3);
+        // No subfolder navigation ids exist anywhere in the tree.
+        const flatIds = Array.from(flattenTree(tree).keys());
+        expect(flatIds).not.toContain('matter:m1:pleadings');
+        // No id carries a second colon segment (matter:<id>:<subkey>) — the
+        // deepest level is one hop from the root.
+        expect(flatIds.filter(id => (id.match(/:/g) || []).length > 1)).toEqual([]);
     });
 
-    it('shows custom user folders at the root and files documents into them by customFolderId', () => {
+    it('always includes General / Unassigned; shows custom user folders at the root', () => {
+        const tree = build([doc()], [matter()]);
+        expect(findNode(tree, 'general')!.label).toBe('General / Unassigned');
+
         const folders = [{ id: 'fA', firmId: 'f1', name: 'Templates & Precedents', parentId: null }];
         const d = doc({ id: 'd9', title: 'Tenancy template', customFolderId: 'fA' });
-        const tree = build([d], [matter()], folders);
-        const node = findNode(tree, 'custom:fA');
+        const tree2 = build([d], [matter()], folders);
+        const node = findNode(tree2, 'custom:fA');
         expect(node!.label).toBe('Templates & Precedents');
         expect(node!.docs.map(x => x.id)).toEqual(['d9']);
     });
 });
 
-// ─── Auto-routing ────────────────────────────────────────────────────────────
-
-describe('Round 39 — auto-routing into subfolders', () => {
-    const m = matter();
-    const route = (d: Document, catName?: string) => {
-        void catName;
-        const tree = build([d], [m], [], CATS);
-        const node = findNode(tree, `matter:${m.id}`)!;
-        // find which child holds the doc
-        const holder = node.children.find(c => c.docs.some(x => x.id === d.id));
-        return holder!.subKey;
-    };
-
-    it('routes by category name: Pleadings→01, Agreements→02, Correspondence→03, Evidence→04', () => {
-        expect(route(doc({ matterId: 'm1' }))).toBe('pleadings');
-        expect(route(doc({ matterId: 'm1', categoryId: 'doc_agreements' }))).toBe('contracts');
-        expect(route(doc({ matterId: 'm1', categoryId: 'doc_corresp' }))).toBe('correspondence');
-        expect(route(doc({ matterId: 'm1', categoryId: 'doc_evidence' }))).toBe('evidence');
-    });
-
-    it('isCourtProcess always wins → 01 Pleadings & Court Processes', () => {
-        expect(route(doc({ matterId: 'm1', categoryId: 'cat_clients', isCourtProcess: true, litigationStatus: 'draft' }))).toBe('pleadings');
-        expect(routeDocumentToSubfolder(doc({ categoryId: 'doc_evidence', isCourtProcess: true }), 'Evidence')).toBe('pleadings');
-    });
-
-    it('falls back to title keywords when the category is generic (legacy Client Documents)', () => {
-        expect(route(doc({ matterId: 'm1', title: 'Tenancy Agreement.pdf', categoryId: 'cat_clients' }))).toBe('contracts');
-        expect(route(doc({ matterId: 'm1', title: 'Demand Letter re arrears', categoryId: 'cat_clients' }))).toBe('correspondence');
-    });
-
-    it('unmatched categories land in the 05 catch-all — nothing is ever dropped', () => {
-        expect(route(doc({ matterId: 'm1', title: 'Tax computation sheet', categoryId: 'cat_clients' }))).toBe('drafts');
-        expect(routeDocumentToSubfolder(doc({ title: 'X' }), 'Client Documents')).toBe('drafts');
-    });
-});
-
 // ─── Auto-labeling ──────────────────────────────────────────────────────────
 
-describe('Round 39 — auto-labeling', () => {
+describe('Round 39/40 — auto-labeling', () => {
     it('composes [Party] - [DocType] - [YYYY-MM-DD] when untitled', () => {
         expect(autoLabelDocumentTitle({ title: '', matterTitle: 'Chinedu & Sons', documentType: 'Pleadings', date: '2026-12-01T10:00:00.000Z' }))
             .toBe('Chinedu & Sons - Pleadings - 2026-12-01');
@@ -174,9 +147,9 @@ describe('Round 39 — auto-labeling', () => {
     });
 });
 
-// ─── Backward compatibility / migration (§3 of the spec) ────────────────────
+// ─── Backward compatibility / migration (zero lost files) ───────────────────
 
-describe('Round 39 — zero lost files (migration invariants)', () => {
+describe('Round 39/40 — zero lost files (migration invariants)', () => {
     it('every existing document lands somewhere — matter folder, custom folder, or General', () => {
         const m = matter();
         const linked = doc({ id: 'a', matterId: 'm1' });
@@ -186,7 +159,7 @@ describe('Round 39 — zero lost files (migration invariants)', () => {
         const tree = build([linked, legacySnapshot, unlinked, dangling], [m]);
 
         const matterNode = findNode(tree, 'matter:m1')!;
-        expect(matterNode.totalDocs).toBe(2); // linked + legacySnapshot
+        expect(matterNode.docs.map(d => d.id).sort()).toEqual(['a', 'b']);
         const general = findNode(tree, 'general')!;
         expect(general.docs.map(d => d.id).sort()).toEqual(['c', 'd']);
         expect(tree.totalDocs).toBe(4); // nobody vanishes
@@ -203,7 +176,7 @@ describe('Round 39 — zero lost files (migration invariants)', () => {
 
 // ─── Search ─────────────────────────────────────────────────────────────────
 
-describe('Round 39 — scoped search', () => {
+describe('Round 39/40 — scoped search', () => {
     const m = matter();
     const m2 = matter({ id: 'm2', title: 'TechNova Ltd', suitNumber: 'FHC/L/999/2026', type: MatterType.CorporateCommercial });
     const d1 = doc({ id: 'a', title: 'Statement of Claim', matterId: 'm1', categoryId: 'doc_pleadings' });
@@ -215,10 +188,9 @@ describe('Round 39 — scoped search', () => {
         expect(searchDocuments(tree, 'statement of claim').map(h => h.doc.id)).toEqual(['a']);
         expect(searchDocuments(tree, 'technova').map(h => h.doc.id)).toEqual(['b', 'c']); // folder match
         expect(searchDocuments(tree, 'LSD/54321').map(h => h.doc.id)).toEqual(['a']);
-        // "agreements" hits BOTH files filed under the 02 Contracts & Agreements
-        // subfolder of TechNova (CAC Form routed by its "CAC" title keyword)
-        // and the one matching by its category — Drive-style folder matching.
-        expect(searchDocuments(tree, 'agreements', undefined, CATS).map(h => h.doc.id)).toEqual(['b', 'c']);
+        // "agreements" now matches by CATEGORY only (d3) — the category routing
+        // to subfolders is gone, so d2 no longer rides along.
+        expect(searchDocuments(tree, 'agreements', undefined, CATS).map(h => h.doc.id)).toEqual(['c']);
         expect(searchDocuments(tree, 'pleadings', undefined, CATS).map(h => h.doc.id)).toEqual(['a']);
     });
 
@@ -236,28 +208,16 @@ describe('Round 39 — scoped search', () => {
     });
 });
 
-// ─── Move-target mapping & breadcrumb navigation ─────────────────────────────
+// ─── Breadcrumb navigation ──────────────────────────────────────────────────
 
-describe('Round 39 — move mapping & navigation', () => {
-    it('mapSubfolderToCategoryId picks the firm category that files into the subfolder', () => {
-        expect(mapSubfolderToCategoryId('pleadings', CATS)).toBe('doc_pleadings');
-        expect(mapSubfolderToCategoryId('contracts', CATS)).toBe('doc_agreements');
-        expect(mapSubfolderToCategoryId('correspondence', CATS)).toBe('doc_corresp');
-        expect(mapSubfolderToCategoryId('evidence', CATS)).toBe('doc_evidence');
-        expect(mapSubfolderToCategoryId('drafts', CATS)).toBeUndefined();
-    });
-
+describe('Round 40 — breadcrumb navigation', () => {
     it('flattenTree + breadcrumbNodes resolve the clickable path segments', () => {
         const tree = build([doc({ matterId: 'm1' })], [matter()]);
-        const path = ['matter:m1', 'matter:m1:pleadings'];
+        const path = ['matter:m1'];
         const crumbs = breadcrumbNodes(tree, path);
-        expect(crumbs.map(c => c.label)).toEqual([
-            'Chinedu & Sons — Civil Litigation',
-            '01 Pleadings & Court Processes',
-        ]);
+        expect(crumbs.map(c => c.label)).toEqual(['Chinedu & Sons — Civil Litigation']);
         // A stale path segment (folder list changed mid-session) resolves to
         // nothing instead of crashing.
-        expect(breadcrumbNodes(tree, ['matter:zzz', 'matter:m1:contracts']).map(c => c.label))
-            .toEqual(['02 Contracts & Agreements']);
+        expect(breadcrumbNodes(tree, ['matter:zzz'])).toEqual([]);
     });
 });

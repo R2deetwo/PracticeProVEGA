@@ -1,28 +1,23 @@
 /**
  * documentFolderTree.ts — Google Drive–style virtual folder system for the
- * Documents section (owner spec 2026-12-01, "Documents as a cloud-storage-grade
- * file manager").
+ * Documents section (Round 39 build, Round 40 flattening 2026-12-01).
  *
  * DESIGN: the hierarchy is VIRTUAL — it is derived on the fly from the data
  * the app already has (matters + documents + custom folders), never stored
- * as a copy of itself. That is what makes §3 of the spec (backward
- * compatibility / migration) free and lossless:
+ * as a copy of itself. That is what makes backward compatibility / zero
+ * migration free and lossless:
  *
  *   Root
- *   ├── [Party Name] — [Matter Type]   (one auto-folder per matter)
- *   │     ├── 01 Pleadings & Court Processes
- *   │     ├── 02 Contracts & Agreements
- *   │     ├── 03 Correspondence & Notices
- *   │     ├── 04 Evidence & Exhibits
- *   │     └── 05 Drafts & Working Files
+ *   ├── [Party Name] — [Matter Type]   (one auto-folder per matter; its
+ *   │     documents sit DIRECTLY inside — no forced subfolders, Round 40)
  *   ├── General / Unassigned           (docs with no resolvable matter)
- *   └── <user-created custom folders>  (persisted in the documentFolders table)
+ *   └── <user-created custom folders>  (persisted in the documentFolders table,
+ *                                       created only on explicit request)
  *
  * Placement rules (first match wins):
  *   1. doc.customFolderId set → that custom folder (manual move).
  *   2. doc.matterId (or legacy doc.matter?.id) resolves to a live matter →
- *      the matter's folder, inside the subfolder the document's CATEGORY
- *      routes to (isCourtProcess wins over everything → pleadings).
+ *      that matter's folder, filed directly inside it.
  *   3. otherwise → General / Unassigned.
  *
  * A legacy document with a dangling matterId (matter since deleted) falls to
@@ -30,84 +25,6 @@
  */
 
 import { Document, DocumentFolder, Matter } from '../types';
-
-// ─── Standard matter subfolders (shallow 2-level hierarchy) ────────────────
-
-export type SubfolderKey = 'pleadings' | 'contracts' | 'correspondence' | 'evidence' | 'drafts';
-
-export interface StandardSubfolder {
-    key: SubfolderKey;
-    label: string;
-    /** Lower-case keyword fragments matched against the CATEGORY name (and,
-     *  as a fallback, the document title / file name) to route a document. */
-    keywords: string[];
-}
-
-/** The five functional legal subfolders every matter folder offers. Ordered:
- *  the numbering is part of the label the owner specified. */
-export const STANDARD_SUBFOLDERS: StandardSubfolder[] = [
-    {
-        key: 'pleadings',
-        label: '01 Pleadings & Court Processes',
-        keywords: ['pleading', 'court order', 'originating process', 'motion', 'writ', 'statement of claim', 'statement of defence', 'statement of defense', 'affidavit', 'judgment', 'judgement', 'ruling', 'notice of appeal', 'process'],
-    },
-    {
-        key: 'contracts',
-        label: '02 Contracts & Agreements',
-        keywords: ['agreement', 'contract', 'lease', 'deed', 'title', 'memorandum', 'undertaking', 'shareholder', 'incorporation', 'cac', 'registration'],
-    },
-    {
-        key: 'correspondence',
-        label: '03 Correspondence & Notices',
-        keywords: ['correspondence', 'corresp', 'letter', 'notice', 'demand', 'requisition', 'renewal', 'reminder', 'service charge', 'utility'],
-    },
-    {
-        key: 'evidence',
-        label: '04 Evidence & Exhibits',
-        keywords: ['evidence', 'exhibit', 'witness', 'proof'],
-    },
-    {
-        key: 'drafts',
-        label: '05 Drafts & Working Files',
-        keywords: [],
-    },
-];
-
-/** Folders/files created before this feature keep whatever category they had —
- *  this maps a category name onto one of the five subfolders. isCourtProcess
- *  outranks any category. The catch-all is `drafts` (05), so an unmatched
- *  category ("Clients", "Tax/Rates", …) files under Working Files — nothing
- *  is ever dropped. */
-export function routeDocumentToSubfolder(doc: Document, categoryName?: string): SubfolderKey {
-    if (doc.isCourtProcess) return 'pleadings';
-    const haystacks: string[] = [];
-    if (categoryName) haystacks.push(categoryName.toLowerCase());
-    const titleSource = doc.title || doc.file?.name || '';
-    if (titleSource) haystacks.push(titleSource.toLowerCase());
-    for (const hay of haystacks) {
-        for (const sub of STANDARD_SUBFOLDERS) {
-            if (sub.keywords.some(kw => hay.includes(kw))) return sub.key;
-        }
-    }
-    return 'drafts';
-}
-
-/** Given a standard subfolder, pick the firm category that best files into
- *  it (used when uploading INTO a subfolder so the doc routes consistently).
- *  Returns undefined when the firm has no matching category — the caller
- *  keeps its own default. */
-export function mapSubfolderToCategoryId(
-    subKey: SubfolderKey,
-    categories: { id: string; name: string }[]
-): string | undefined {
-    const sub = STANDARD_SUBFOLDERS.find(s => s.key === subKey);
-    if (!sub || sub.key === 'drafts') return undefined;
-    for (const kw of sub.keywords) {
-        const hit = categories.find(c => c.name.toLowerCase().includes(kw));
-        if (hit) return hit.id;
-    }
-    return undefined;
-}
 
 // ─── Auto-labeling ─────────────────────────────────────────────────────────
 
@@ -146,25 +63,23 @@ export function autoLabelDocumentTitle(opts: {
  *  the tree API get the type from one import. */
 export type { DocumentFolder };
 
-export type FolderKind = 'root' | 'matter' | 'general' | 'custom' | 'subfolder';
+export type FolderKind = 'root' | 'matter' | 'general' | 'custom';
 
 export interface FolderNode {
     /** Stable navigation id: 'root' | 'general' | 'matter:<matterId>' |
-     *  'matter:<matterId>:<subKey>' | 'custom:<folderId>'. */
+     *  'custom:<folderId>'. */
     id: string;
     kind: FolderKind;
     label: string;
     /** Set on matter folders. */
     matter?: Matter;
-    /** Set on standard subfolders. */
-    subKey?: SubfolderKey;
     /** Set on custom folders. */
     customFolder?: DocumentFolder;
     /** Metadata pill: matter/suit number (matters only). */
     suitNumber?: string;
-    /** Documents filed directly in this node (subfolders hold their own). */
+    /** Documents filed directly in this node. */
     docs: Document[];
-    /** Documents in this node INCLUDING all descendant subfolders. */
+    /** Documents in this node INCLUDING all descendants. */
     totalDocs: number;
     lastModified?: string;
     children: FolderNode[];
@@ -198,23 +113,16 @@ interface BuildTreeInput {
     documents: Document[];
     matters: Matter[];
     customFolders: DocumentFolder[];
-    /** categoryName lookup (id → name) for routing; pass [] if unavailable. */
-    categories?: { id: string; name: string }[];
 }
 
 /**
- * Builds the full virtual folder tree. Only matters that OWN at least one
- * document get a folder at root? — NO: the spec says every matter
- * "automatically generates a dedicated folder", so every non-archived matter
- * gets one (empty folders are honest structure, and they are the drop
- * targets for new work). Matters with zero docs still show, with count 0.
+ * Builds the full virtual folder tree. FLAT BY DESIGN (Round 40): a matter's
+ * documents sit directly inside its `[Party] — [Type]` folder — no forced
+ * subfolders, no category→subfolder routing. Every non-archived matter gets
+ * its folder even with zero documents (honest structure + drop target).
  */
 export function buildFolderTree(input: BuildTreeInput): FolderNode {
-    const { documents, matters, customFolders, categories = [] } = input;
-    const categoryName = (id: string | undefined) => {
-        if (!id) return undefined;
-        return categories.find(c => c.id === id)?.name;
-    };
+    const { documents, matters, customFolders } = input;
 
     const root: FolderNode = {
         id: 'root',
@@ -235,30 +143,18 @@ export function buildFolderTree(input: BuildTreeInput): FolderNode {
         children: [],
     };
 
-    // ── One folder per matter, each with the 5 standard subfolders ──
-    const matterNodes: FolderNode[] = matters.map(matter => {
-        const subNodes: FolderNode[] = STANDARD_SUBFOLDERS.map(sub => ({
-            id: `matter:${matter.id}:${sub.key}`,
-            kind: 'subfolder' as FolderKind,
-            label: sub.label,
-            matter,
-            subKey: sub.key,
-            docs: [] as Document[],
-            totalDocs: 0,
-            children: [],
-        }));
-        return {
-            id: `matter:${matter.id}`,
-            kind: 'matter' as FolderKind,
-            label: matterFolderLabel(matter),
-            matter,
-            suitNumber: matter.suitNumber || matter.referenceNumber || undefined,
-            docs: [],
-            totalDocs: 0,
-            lastModified: undefined,
-            children: subNodes,
-        };
-    });
+    // ── One folder per matter — documents file DIRECTLY into it (flat) ──
+    const matterNodes: FolderNode[] = matters.map(matter => ({
+        id: `matter:${matter.id}`,
+        kind: 'matter' as FolderKind,
+        label: matterFolderLabel(matter),
+        matter,
+        suitNumber: matter.suitNumber || matter.referenceNumber || undefined,
+        docs: [],
+        totalDocs: 0,
+        lastModified: undefined,
+        children: [],
+    }));
     const matterById = new Map(matterNodes.map(n => [n.matter!.id, n]));
 
     // ── Custom folders (root-level) ──
@@ -283,10 +179,7 @@ export function buildFolderTree(input: BuildTreeInput): FolderNode {
             const matter = resolveDocumentMatter(doc, matters);
             if (matter) {
                 const node = matterById.get(matter.id);
-                if (node) {
-                    const sub = routeDocumentToSubfolder(doc, categoryName(doc.categoryId));
-                    return node.children.find(c => c.subKey === sub) || node;
-                }
+                if (node) return node; // files directly inside the matter folder
             }
             return general;
         })();
@@ -376,7 +269,7 @@ export function searchDocuments(
     for (const folder of scope) {
         // Searchable folder identity: label, [Party] — [Type], suit number
         // and reference number — taken from the folder itself OR the matter
-        // it belongs to (subfolder nodes carry `matter` but no suitNumber).
+        // it belongs to (both carry the same data in the flat Round 40 tree).
         const labels = [
             folder.label.toLowerCase(),
             folder.matter ? matterFolderLabel(folder.matter).toLowerCase() : '',

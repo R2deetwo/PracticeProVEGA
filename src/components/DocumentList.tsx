@@ -14,12 +14,13 @@ import { DocumentsFileManager } from './documents/DocumentsFileManager';
 import DocumentPreviewModal from './documents/DocumentPreviewModal';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DocumentList — the Documents section's middle panel host (Round 39 rebuild,
-// 2026-12-01). The flat, endless file dump is gone: the cloud branch now
-// mounts the Drive-style DocumentsFileManager (auto-generated matter folders
-// `[Party] — [Matter Type]`, five standard subfolders, General/Unassigned,
-// custom folders, breadcrumbs, grid/list, search, +New, move/rename).
-// The local-storage branch (LocalDocumentManager) is unchanged.
+// DocumentList — the Documents section's middle panel host (Round 39 build,
+// Round 40 flattening 2026-12-01). The flat, endless file dump is gone: the
+// cloud branch now mounts the Drive-style DocumentsFileManager (auto matter
+// folders `[Party] — [Matter Type]` with documents filed directly inside,
+// General/Unassigned for unlinked files, custom folders on request,
+// breadcrumbs, rows/grid, search, +New, move/rename — spacious row cards
+// by default). The local-storage branch (LocalDocumentManager) is unchanged.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const DocumentList: React.FC<{ isCompact?: boolean; onPreviewLocalFile?: (doc: Document) => void }> = ({ isCompact, onPreviewLocalFile }) => {

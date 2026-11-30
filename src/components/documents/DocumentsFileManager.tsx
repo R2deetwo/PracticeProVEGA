@@ -10,25 +10,27 @@ import { Button, Input, Select } from '../ui';
 import { dateSortKeySafe } from '../../utils/formatting';
 import {
     buildFolderTree, flattenTree, breadcrumbNodes, searchDocuments, searchFolders,
-    mapSubfolderToCategoryId,
-    FolderNode, SubfolderKey,
+    FolderNode,
 } from '../../utils/documentFolderTree';
 import { Z_CLASS } from '../../overlays/constants';
 import {
     ModalShell, DocMenuSheet, FolderMenuSheet, MoveModal,
-    FolderGridContent, FolderListContent, SearchResults,
+    FolderGridContent, FolderRowsContent, SearchResults,
 } from './fileManagerParts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DocumentsFileManager — the Google Drive–style middle panel of Documents
-// (Round 39, owner spec 2026-12-01). The hierarchy is VIRTUAL (derived from
-// matters/documents/custom folders — see src/utils/documentFolderTree.ts),
-// so existing files organize themselves on first paint, with no migration.
+// (Round 39; Round 40 legibility pass 2026-12-01). The hierarchy is VIRTUAL
+// and FLAT (derived from matters/documents/custom folders — see
+// src/utils/documentFolderTree.ts): each matter's documents sit directly
+// inside its folder, so existing files organize themselves on first paint,
+// with no migration and no forced subfolders.
 //
 // Layout per folder level:
-//   [Breadcrumb bar]  Documents › Chinedu & Sons — Commercial Litigation › 01 …
-//   [Toolbar]         search (+scope) | sort | grid/list | + New
-//   [Content]         Folders section (cards) then Files section (cards | table)
+//   [Breadcrumb bar]  Documents › Chinedu & Sons — Commercial Litigation
+//   [Toolbar]         search(+scope) | sort · view · My/All | + New
+//   [Content]         ROW CARDS by default (spacious horizontal rows) — Grid
+//                    view optional (wide cards, clean line-clamp-2 titles)
 //
 // Presentational subcomponents live in ./fileManagerParts.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -66,15 +68,19 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
 
     // ─── Navigation state ────────────────────────────────────────────────
     const [path, setPath] = useState<string[]>([]);
-    const [view, setView] = useState<'grid' | 'list'>(() => {
+    // Round 40: ROWS is the default presentation (spacious horizontal row
+    // cards); grid is optional. The -v2 storage key deliberately ignores the
+    // Round 39 saved value — that key was auto-written as 'grid' for every
+    // user on mount, so honoring it would keep the cramped tiles forever.
+    const [view, setView] = useState<'rows' | 'grid'>(() => {
         if (typeof localStorage !== 'undefined') {
-            const saved = localStorage.getItem('pp-docs-filemanager-view');
-            if (saved === 'grid' || saved === 'list') return saved;
+            const saved = localStorage.getItem('pp-docs-filemanager-view-v2');
+            if (saved === 'rows' || saved === 'grid') return saved;
         }
-        return 'grid';
+        return 'rows';
     });
     useEffect(() => {
-        try { localStorage.setItem('pp-docs-filemanager-view', view); } catch { /* private mode */ }
+        try { localStorage.setItem('pp-docs-filemanager-view-v2', view); } catch { /* private mode */ }
     }, [view]);
 
     const [sortKey, setSortKey] = useState<SortKey>('modified');
@@ -121,8 +127,7 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
         documents: scopedDocuments,
         matters,
         customFolders: folders,
-        categories,
-    }), [scopedDocuments, matters, folders, categories]);
+    }), [scopedDocuments, matters, folders]);
 
     const flat = useMemo(() => flattenTree(tree), [tree]);
     const crumbs = useMemo(() => breadcrumbNodes(tree, path), [tree, path]);
@@ -179,13 +184,7 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
 
     const performMove = useCallback(async (doc: Document, node: FolderNode) => {
         const updates: Record<string, any> = { id: doc.id };
-        if (node.kind === 'subfolder' && node.matter) {
-            updates.matterId = node.matter.id;
-            updates.matter = { id: node.matter.id, title: node.matter.title };
-            updates.customFolderId = null;
-            const mapped = mapSubfolderToCategoryId(node.subKey as SubfolderKey, categories);
-            if (mapped) updates.categoryId = mapped;
-        } else if (node.kind === 'matter' && node.matter) {
+        if (node.kind === 'matter' && node.matter) {
             updates.matterId = node.matter.id;
             updates.matter = { id: node.matter.id, title: node.matter.title };
             updates.customFolderId = null;
@@ -261,17 +260,14 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
     }, [documentActions, updateDocument, addToast]);
 
     // ─── + New handlers (context-aware) ────────────────────────────────────
-    const currentMatterId = current.kind === 'subfolder' || current.kind === 'matter' ? current.matter?.id : undefined;
-    const currentSubKey: SubfolderKey | undefined = current.kind === 'subfolder' ? current.subKey : undefined;
-    const uploadCategoryId = currentSubKey ? mapSubfolderToCategoryId(currentSubKey, categories) : undefined;
+    const currentMatterId = current.kind === 'matter' ? current.matter?.id : undefined;
     const canCreateFolder = current.kind === 'root' || current.kind === 'general' || current.kind === 'custom';
 
     const triggerUpload = () => {
         if (fileInputRef.current) {
             if (currentMatterId) fileInputRef.current.setAttribute('data-matter-id', currentMatterId);
             else fileInputRef.current.removeAttribute('data-matter-id');
-            if (uploadCategoryId) fileInputRef.current.setAttribute('data-category-id', uploadCategoryId);
-            else fileInputRef.current.removeAttribute('data-category-id');
+            fileInputRef.current.removeAttribute('data-category-id');
             fileInputRef.current.click();
         }
     };
@@ -347,124 +343,130 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                 ))}
             </div>
 
-            {/* ─── Toolbar ─── */}
+            {/* ─── Toolbar (Round 40: one search control + one compact control
+                cluster — no more six pill clusters fighting for width) ─── */}
             <div className="flex-shrink-0 px-3 sm:px-4 py-2 border-b border-slate-100 dark:border-zinc-800">
-                <div className="flex items-center gap-2 flex-wrap">
-                    {/* Scoped search */}
-                    <div className="relative flex-1 min-w-[170px]">
-                        <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 z-10" />
-                        <Input styleVariant="bare"  autoComplete="off" data-lpignore="true"
-                            type="text"
-                            placeholder={`Search ${searchScope === 'folder' ? 'this folder' : 'all documents'} — titles, parties, suit numbers…`}
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            inputClassName="w-full pl-9 pr-2 py-2 text-sm bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
-                        />
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    {/* Search + scope — ONE control: input with an attached
+                        All/Folder suffix inside the same bordered container. */}
+                    <div className="flex-1 min-w-0 flex items-stretch bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg focus-within:ring-2 focus-within:ring-primary-500 focus-within:border-transparent transition-all">
+                        <div className="relative flex-1 min-w-0">
+                            <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                            <Input styleVariant="bare"  autoComplete="off" data-lpignore="true"
+                                type="text"
+                                placeholder={`Search ${searchScope === 'folder' ? 'this folder' : 'all documents'} — titles, parties, suit numbers…`}
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                inputClassName="w-full pl-9 pr-2 py-2 text-sm bg-transparent border-0 focus:ring-0"
+                            />
+                        </div>
+                        <div className="flex items-center gap-0.5 px-1.5 border-l border-slate-200 dark:border-zinc-700 flex-shrink-0">
+                            <Button variant="bare" 
+                                onClick={() => setSearchScope('all')}
+                                className={`px-2 py-1 text-3xs font-black uppercase tracking-wide rounded transition-colors ${searchScope === 'all' ? 'bg-primary-600 text-white' : 'text-slate-500 hover:text-slate-700 dark:hover:text-zinc-300'}`}
+                                title="Search across all documents"
+                            >All</Button>
+                            <Button variant="bare" 
+                                onClick={() => setSearchScope('folder')}
+                                className={`px-2 py-1 text-3xs font-black uppercase tracking-wide rounded transition-colors ${searchScope === 'folder' ? 'bg-primary-600 text-white' : 'text-slate-500 hover:text-slate-700 dark:hover:text-zinc-300'}`}
+                                title="Search only inside the current folder"
+                            >Folder</Button>
+                        </div>
                     </div>
 
-                    {/* Scope toggle */}
-                    <div className="flex items-center bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg overflow-hidden flex-shrink-0">
-                        <Button variant="bare" 
-                            onClick={() => setSearchScope('folder')}
-                            className={`px-2.5 py-1.5 text-3xs font-black uppercase tracking-wide transition-colors ${searchScope === 'folder' ? 'bg-primary-600 text-white' : 'text-slate-500 hover:text-slate-700'}`}
-                            title="Search only inside the current folder"
-                        >Folder</Button>
-                        <Button variant="bare" 
-                            onClick={() => setSearchScope('all')}
-                            className={`px-2.5 py-1.5 text-3xs font-black uppercase tracking-wide transition-colors ${searchScope === 'all' ? 'bg-primary-600 text-white' : 'text-slate-500 hover:text-slate-700'}`}
-                            title="Search across all documents"
-                        >All</Button>
-                    </div>
-
-                    {/* Sort */}
-                    <Select styleVariant="bare" 
-                        value={`${sortKey}:${sortDir}`}
-                        onChange={(e) => {
-                            const [k, d] = e.target.value.split(':');
-                            setSortKey(k as SortKey);
-                            setSortDir(d as 'asc' | 'desc');
-                        }}
-                        selectClassName="px-2 py-2 text-xs font-bold bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg text-slate-600 dark:text-zinc-300 focus:ring-2 focus:ring-primary-500 flex-shrink-0"
-                        aria-label="Sort"
-                    >
-                        <option value="modified:desc">Newest first</option>
-                        <option value="modified:asc">Oldest first</option>
-                        <option value="name:asc">Name A→Z</option>
-                        <option value="name:desc">Name Z→A</option>
-                    </Select>
-
-                    {/* Grid / List switcher */}
-                    <div className="flex items-center bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg overflow-hidden flex-shrink-0">
-                        <Button variant="bare" 
-                            onClick={() => setView('grid')}
-                            title="Grid view" aria-label="Grid view"
-                            className={`p-2 transition-colors ${view === 'grid' ? 'bg-white dark:bg-zinc-700 text-primary-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
-                        ><GridIcon className="w-4 h-4" /></Button>
-                        <Button variant="bare" 
-                            onClick={() => setView('list')}
-                            title="List view" aria-label="List view"
-                            className={`p-2 transition-colors ${view === 'list' ? 'bg-white dark:bg-zinc-700 text-primary-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
-                        ><ListIcon className="w-4 h-4" /></Button>
-                    </div>
-
-                    {/* + New */}
-                    <div className="relative flex-shrink-0">
-                        <Button variant="bare" 
-                            onClick={() => setNewMenuOpen(o => !o)}
-                            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-bold hover:bg-primary-700 shadow-sm transition-colors"
-                            aria-haspopup="menu"
-                            aria-expanded={newMenuOpen}
+                    {/* Compact control cluster: sort · view · My/All · + New.
+                        One line on desktop; on phones the cluster scrolls
+                        horizontally (uncrowded, nothing hidden). */}
+                    <div className="flex items-center gap-1.5 flex-shrink-0 max-w-full overflow-x-auto custom-scrollbar">
+                        <Select styleVariant="bare" 
+                            value={`${sortKey}:${sortDir}`}
+                            onChange={(e) => {
+                                const [k, d] = e.target.value.split(':');
+                                setSortKey(k as SortKey);
+                                setSortDir(d as 'asc' | 'desc');
+                            }}
+                            selectClassName="px-2 py-2 text-xs font-bold bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg text-slate-600 dark:text-zinc-300 focus:ring-2 focus:ring-primary-500 flex-shrink-0"
+                            aria-label="Sort"
                         >
-                            <PlusIcon className="w-3.5 h-3.5" /> New
-                        </Button>
-                        {newMenuOpen && (
-                            <>
-                                <div className={`fixed inset-0 ${Z_CLASS.panelOverlay}`} onClick={() => setNewMenuOpen(false)} />
-                                <div className={`absolute right-0 top-full mt-1 ${Z_CLASS.panelFloat} w-56 bg-white dark:bg-zinc-800 rounded-lg shadow-xl border border-slate-200 dark:border-zinc-700 py-1.5`}>
-                                    <Button variant="bare" 
-                                        onClick={() => { setNewMenuOpen(false); onCreateDocument({ matterId: currentMatterId, categoryId: uploadCategoryId }); }}
-                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700"
-                                    >
-                                        <EditIcon className="w-4 h-4 text-primary-500" /> Create Document
-                                    </Button>
-                                    <Button variant="bare" 
-                                        onClick={() => { setNewMenuOpen(false); triggerUpload(); }}
-                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700"
-                                    >
-                                        <UploadIcon className="w-4 h-4 text-blue-500" /> Upload File
-                                    </Button>
-                                    <Button variant="bare" 
-                                        onClick={() => {
-                                            setNewMenuOpen(false);
-                                            if (!canCreateFolder) {
-                                                addToast(`Matter folders use the five standard subfolders — create custom folders at the top level or inside General.`, { type: 'info' });
-                                                return;
-                                            }
-                                            setNewFolderName('');
-                                            setFolderRenameTarget(null);
-                                            setNewFolderOpen(true);
-                                        }}
-                                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold ${canCreateFolder ? 'text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700' : 'text-slate-300 dark:text-zinc-600 cursor-not-allowed'}`}
-                                    >
-                                        <LargeFolderIcon className="w-4 h-4 text-amber-500" /> Create Folder
-                                    </Button>
-                                </div>
-                            </>
-                        )}
-                    </div>
+                            <option value="modified:desc">Newest first</option>
+                            <option value="modified:asc">Oldest first</option>
+                            <option value="name:asc">Name A→Z</option>
+                            <option value="name:desc">Name Z→A</option>
+                        </Select>
 
-                    {/* My / All */}
-                    <div className="flex items-center bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg overflow-hidden flex-shrink-0">
-                        <Button variant="bare" 
-                            onClick={() => setAssignmentFilter('my')}
-                            className={`px-2.5 py-1.5 text-3xs font-black uppercase tracking-wide transition-colors ${assignmentFilter === 'my' ? 'bg-primary-600 text-white' : 'text-slate-500 hover:text-slate-700'}`}
-                            title="Only documents I uploaded or am assigned to"
-                        >My</Button>
-                        <Button variant="bare" 
-                            onClick={() => setAssignmentFilter('all')}
-                            className={`px-2.5 py-1.5 text-3xs font-black uppercase tracking-wide transition-colors ${assignmentFilter === 'all' ? 'bg-primary-600 text-white' : 'text-slate-500 hover:text-slate-700'}`}
-                            title="All documents in the firm"
-                        >All</Button>
+                        {/* Rows / Grid switcher */}
+                        <div className="flex items-center bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg overflow-hidden flex-shrink-0">
+                            <Button variant="bare" 
+                                onClick={() => setView('rows')}
+                                title="Rows view (default)" aria-label="Rows view"
+                                className={`p-2 transition-colors ${view === 'rows' ? 'bg-white dark:bg-zinc-700 text-primary-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                            ><ListIcon className="w-4 h-4" /></Button>
+                            <Button variant="bare" 
+                                onClick={() => setView('grid')}
+                                title="Grid view" aria-label="Grid view"
+                                className={`p-2 transition-colors ${view === 'grid' ? 'bg-white dark:bg-zinc-700 text-primary-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                            ><GridIcon className="w-4 h-4" /></Button>
+                        </div>
+
+                        {/* My / All */}
+                        <div className="flex items-center bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg overflow-hidden flex-shrink-0">
+                            <Button variant="bare" 
+                                onClick={() => setAssignmentFilter('my')}
+                                className={`px-2.5 py-1.5 text-3xs font-black uppercase tracking-wide transition-colors ${assignmentFilter === 'my' ? 'bg-primary-600 text-white' : 'text-slate-500 hover:text-slate-700'}`}
+                                title="Only documents I uploaded or am assigned to"
+                            >My</Button>
+                            <Button variant="bare" 
+                                onClick={() => setAssignmentFilter('all')}
+                                className={`px-2.5 py-1.5 text-3xs font-black uppercase tracking-wide transition-colors ${assignmentFilter === 'all' ? 'bg-primary-600 text-white' : 'text-slate-500 hover:text-slate-700'}`}
+                                title="All documents in the firm"
+                            >All</Button>
+                        </div>
+
+                        {/* + New */}
+                        <div className="relative flex-shrink-0">
+                            <Button variant="bare" 
+                                onClick={() => setNewMenuOpen(o => !o)}
+                                className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-bold hover:bg-primary-700 shadow-sm transition-colors"
+                                aria-haspopup="menu"
+                                aria-expanded={newMenuOpen}
+                            >
+                                <PlusIcon className="w-3.5 h-3.5" /> New
+                            </Button>
+                            {newMenuOpen && (
+                                <>
+                                    <div className={`fixed inset-0 ${Z_CLASS.panelOverlay}`} onClick={() => setNewMenuOpen(false)} />
+                                    <div className={`absolute right-0 top-full mt-1 ${Z_CLASS.panelFloat} w-56 bg-white dark:bg-zinc-800 rounded-lg shadow-xl border border-slate-200 dark:border-zinc-700 py-1.5`}>
+                                        <Button variant="bare" 
+                                            onClick={() => { setNewMenuOpen(false); onCreateDocument({ matterId: currentMatterId }); }}
+                                            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700"
+                                        >
+                                            <EditIcon className="w-4 h-4 text-primary-500" /> Create Document
+                                        </Button>
+                                        <Button variant="bare" 
+                                            onClick={() => { setNewMenuOpen(false); triggerUpload(); }}
+                                            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700"
+                                        >
+                                            <UploadIcon className="w-4 h-4 text-blue-500" /> Upload File
+                                        </Button>
+                                        <Button variant="bare" 
+                                            onClick={() => {
+                                                setNewMenuOpen(false);
+                                                if (!canCreateFolder) {
+                                                    addToast(`Matter folders organize themselves — custom folders live at the top level or inside General.`, { type: 'info' });
+                                                    return;
+                                                }
+                                                setNewFolderName('');
+                                                setFolderRenameTarget(null);
+                                                setNewFolderOpen(true);
+                                            }}
+                                            className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold ${canCreateFolder ? 'text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700' : 'text-slate-300 dark:text-zinc-600 cursor-not-allowed'}`}
+                                        >
+                                            <LargeFolderIcon className="w-4 h-4 text-amber-500" /> Create Folder
+                                        </Button>
+                                    </div>
+                                </>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -507,25 +509,24 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                         onAssignToMatter={(doc) => setLinkToMatterTarget(doc)}
                     />
                 ) : (
-                    <FolderListContent
+                    <FolderRowsContent
                         current={current}
                         visibleFolders={visibleFolders}
                         docFiles={docFiles}
                         selectedDocId={selectedDocId}
                         isTouch={isTouch}
+                        dragDocId={dragDocId}
+                        dropTargetId={dropTargetId}
                         categoryName={categoryName}
                         matterLabel={matterLabel}
-                        sortKey={sortKey}
-                        sortDir={sortDir}
-                        onToggleSort={(k: SortKey) => {
-                            if (sortKey === k) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
-                            else { setSortKey(k); setSortDir('asc'); }
-                        }}
                         onOpenFolder={openFolder}
                         onSelect={onDocSingleClick}
                         onOpen={onDocOpen}
                         onMenu={setMenuDoc}
                         onFolderMenu={setFolderMenuNode}
+                        onDragStart={setDragDocId}
+                        onDropOnFolder={findDocAndMove}
+                        setDropTargetId={setDropTargetId}
                         onAssignToMatter={(doc) => setLinkToMatterTarget(doc)}
                     />
                 )}

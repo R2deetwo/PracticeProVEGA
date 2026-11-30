@@ -168,9 +168,9 @@ export const DocumentForm: React.FC<DocumentFormProps> = ({
                 setMatterId(context.matterId);
                 const matterCat = documentCategories.find(c => c.name.toLowerCase().includes('matter') || c.name.toLowerCase().includes('client'))?.id;
                 if (matterCat) setCategoryId(matterCat);
-                // Round 39: the folder the user launched this from (a matter
-                // subfolder) carries the explicit category — it WINS over
-                // the guess above, because it is where the file will file.
+                // Round 39/40: an explicit categoryId from the launching
+                // context (if any) WINS over the guess above — it is where
+                // the user intends the file to file.
                 if (context?.categoryId) setCategoryId(context.categoryId);
             } else if (context?.categoryId) {
                 setCategoryId(context.categoryId);
