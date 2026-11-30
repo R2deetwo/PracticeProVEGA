@@ -515,7 +515,7 @@ export const getFirmData = query({
       documentCategories, checklistTemplates, documentTemplates,
       documentTemplateCategories, externalCounselInvites, automationRules,
       intakeForms, archive, notePages, researchSources, properties,
-      ledgerEntries, serviceCharges
+      ledgerEntries, serviceCharges, documentFolders
     ] = await Promise.all([
       fetchByFirm("matters"),
       fetchByFirm("contacts"),
@@ -560,7 +560,10 @@ export const getFirmData = query({
       fetchByFirm("researchSources"),
       fetchByFirm("properties"),
       fetchByFirm("ledger_entries"),
-      fetchByFirm("service_charges")
+      fetchByFirm("service_charges"),
+      // Round 39 (2026-12-01): user-created custom folders for the
+      // Drive-style Documents file manager (matter folders are virtual).
+      fetchByFirm("documentFolders")
     ]);
 
     // Nested tables are now fetched directly by firmId to catch items outside notebooks (e.g. endorsements)
@@ -638,6 +641,7 @@ export const getFirmData = query({
       properties: properties || [],
       ledgerEntries: ledgerEntries || [],
       serviceCharges: serviceCharges || [],
+      documentFolders: documentFolders || [],
       // V7 (B: overflow marker) — tables whose firm-scoped reads hit the
       // 1000-row cap; the client surfaces this so truncation is visible
       // ("Showing the first 1000 …") instead of silent. Additive field.

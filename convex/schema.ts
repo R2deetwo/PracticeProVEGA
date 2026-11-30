@@ -441,12 +441,32 @@ export default defineSchema({
     filing: v.optional(v.any()),
     serviceEvents: v.optional(v.array(v.any())),
     computedDeadlines: v.optional(v.array(v.any())),
+    /** 2026-12-01 Documents file manager (Round 39): the id of a
+     *  user-created documentFolders row the file was manually filed into.
+     *  Unset = auto-organization (matter folder + category-routed
+     *  subfolder, or General/Unassigned). Additive — legacy rows simply
+     *  leave it unset and keep their existing placement. */
+    customFolderId: nullableString,
     createdAt: nullableString,
     updatedAt: nullableString,
   }).index("by_firm", ["firmId"]).index("by_matter", ["matterId"]).index("by_property", ["propertyId"])
     .index("by_category", ["firmId", "categoryId"])
     .index("by_firm_type", ["firmId", "documentType"])
     .searchIndex("search_title", { searchField: "title" }),
+
+  // ── Round 39 (2026-12-01): Google Drive–style Documents file manager ──
+  // Root-level custom folders created via "+ New → Create Folder". The
+  // matter folders themselves are VIRTUAL (derived from matters +
+  // document.customFolderId / matterId at render time — never stored
+  // copies), so this table only holds the user's own folder shapes.
+  documentFolders: defineTable({
+    firmId: nullableString,
+    name: nullableString,
+    parentId: nullableString,
+    createdBy: nullableString,
+    createdAt: nullableString,
+    updatedAt: nullableString,
+  }).index("by_firm", ["firmId"]),
 
   workflows: defineTable({
     firmId: nullableString,

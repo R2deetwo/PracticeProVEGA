@@ -20959,3 +20959,92 @@ carries the fresh APK metadata); live-verified v1.0.934 / build-1350.
 (Sandbox note: a recycled session had also left a stale Sept-2 snapshot at
 tmp/pprepo — archived to `pprepo-stale-sep2-snapshot`, re-cloned from
 origin/main at 701fd0ad before this round's work.)
+
+### Round 39 — Documents becomes a Google Drive-style file manager (2026-12-01)
+
+**Owner spec:** replace the flat middle-panel document dump with navigable
+folders, auto-created and auto-labeled from Party Name + Matter Type, with
+Drive-grade UX (breadcrumbs, scoped search, grid/list, +New, move/rename,
+drag-drop) and ZERO lost files on existing data.
+
+**The core design decision — the hierarchy is VIRTUAL:** nothing is stored
+twice. `src/utils/documentFolderTree.ts` derives the whole tree on the fly
+from data the app already has:
+  Root → one `[Party Name] — [Matter Type]` folder per matter (label from
+  matter.title + subCategory||type; metadata pill = suit number, item
+  count, last-modified) → five standard subfolders (01 Pleadings & Court
+  Processes … 05 Drafts & Working Files) + General / Unassigned (always
+  present) + user-created custom folders (the only NEW table,
+  `documentFolders`, created via the generic createItem path).
+Placement rules, first-match-wins: (1) doc.customFolderId → that folder;
+(2) doc.matterId (or legacy doc.matter?.id) resolves to a live matter →
+its folder + the subfolder its CATEGORY routes to (isCourtProcess wins
+outright → 01; category-name keywords → 02/03/04; title/filename keywords
+as fallback for legacy 'Client Documents' uploads; catch-all 05 so nothing
+ever drops); (3) else General / Unassigned. Dangling matterIds (matter
+since deleted) fall to General — never lost. §3 of the spec (migration
+invariance) is therefore free: existing documents organized themselves on
+first paint, no migration step, no backfill.
+
+**Auto-labeling:** DocumentForm pre-fills `[Party] - [Category] - [YYYY-MM-DD]`
+when launched with a matter context and the title is blank/placeholder
+(untitled/New Document/Matter/…); real titles are never touched; the user
+can edit before saving. Uploads keep their file names (never placeholder
+junk); uploads launched inside a matter SUBFOLDER carry the subfolder's
+mapped category so they route consistently.
+
+**The Drive UX — `documents/DocumentsFileManager.tsx` + `fileManagerParts.tsx`:**
+clickable breadcrumb bar with mobile Back chevron and per-segment
+middle-truncation + hover tooltips; toolbar with scoped search (This
+folder | All documents — matching titles, party labels, suit numbers,
+category names), sort, grid/list switcher (persisted), My/All visibility
+chip, and +New (Create Document / Upload File / Create Folder — context
+aware: launching inside a matter folder scopes the DocumentForm and the
+upload to that matter/subfolder). Grid view: folder cards (suit pill,
+counts) then file cards (type icon, status badge DRAFT/FILED/SERVED/
+CONFIRMED/SIGNED or category chip, date + size). List view: sortable
+Name / Party / Category / Last-Modified table. Single-click selects +
+updates the right inspector; double-click opens (touch: single tap opens
+— `pointer: coarse`). ⋮ menus on files (Open/Details/Edit/Rename/Move…/
+Link to Matter/Download/Delete) and folders (Open/Rename+Delete for
+custom only — matter folders name themselves). Move modal = folder
+picker over matter folders (expandable to the 5 subfolders) + General +
+custom; HTML5 drag-and-drop for pointer-fine; "Assign to Matter"
+one-click chip on unassigned files in General. Deleting a custom folder
+re-files contained docs to General first (zero lost files).
+
+**Data plumbing:** documents.customFolderId (additive) + documentFolders
+table in convex/schema.ts; getFirmData fetches it (merged into appState
+by the existing generic Phase-B merge); AppState/EMPTY_APP_STATE/
+DocumentContext (folders + create/rename/deleteFolder actions) wired;
+mockData EMPTY_APP_STATE carries the key; DocumentList rewritten as the
+thin host (cloud/local toggle + DraftPro + upload/edit/download/delete
+handlers), local-storage branch unchanged.
+
+**Tests (26 new):** round39.test.ts — folder architecture (labels, suit
+pill data, 5 subfolders, custom folders), auto-routing matrix (category /
+isCourtProcess / title-keyword fallback / catch-all), auto-label
+composition + placeholder set + no-junk-label guard, ZERO-LOSS migration
+invariants (linked + legacy nested snapshot + unassigned + dangling all
+land somewhere), scoped search (title/party/suit/category + folder
+scope), subfolder→category mapping, breadcrumbs. round39Dom.test.ts —
+DOM harness (round38 convention) mounting the presentational parts:
+folder cards open on click, file cards select vs open by pointer mode,
+Assign-to-Matter chip fires, list table grammar, Move modal destinations
++ onMove wiring, doc sheet actions + Link-to-Matter only when unassigned.
+Two existing source pins updated to the new architecture (title-wrap +
+dark-mode pills now pinned in fileManagerParts; UX-23 one-upload-flow pin
+now asserts the +New → handleUploadFiles → batchUpload chain).
+
+**Craft compliance:** every new button/input/select migrated to the ui/
+primitives (Button/Input/Select `bare` escape hatch + ui/Table grammar
+for the list view) — the UI-primitives ratchet IMPROVED 2195 → 2170
+(-25, the old DocumentList's raw elements gone); baseline re-committed
+at 2170. Z_CLASS tiers used for all overlays. Light-mode aesthetic per
+spec: bg-white cards, border-slate-200 hairlines, slate-900 titles,
+slate-500 metadata; truncation + tooltips on long party names; no
+horizontal overflow (tables scroll internally on mobile).
+
+**Gates (all green):** tsc 0/0 · eslint 0 errors · ui-primitives ratchet
+2170 ≤ baseline (improved) · vitest 4388 passed + 1 skipped (4362 + 26)
+· vite production build ✓.

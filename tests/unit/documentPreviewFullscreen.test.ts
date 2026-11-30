@@ -62,12 +62,19 @@ describe('full-screen document reader', () => {
     });
 
     it('wraps long document titles and keeps status pills readable in dark mode', () => {
-        const documentList = read('src/components/DocumentList.tsx');
+        // Round 39: the middle panel became the Drive-style file manager
+        // (documents/DocumentsFileManager + fileManagerParts) — the title-wrap
+        // and dark-mode status-pill contracts live in the card/row markup now.
+        const parts = read('src/components/documents/fileManagerParts.tsx');
 
-        expect(documentList).toContain('whitespace-normal break-words">{doc.title}</p>');
-        expect(documentList).toContain('flex flex-wrap items-center gap-x-2 gap-y-1');
-        expect(documentList).toContain('dark:text-green-300');
-        expect(documentList).toContain('dark:text-blue-300');
-        expect(documentList).toContain('dark:text-orange-300');
+        // Long titles wrap across two lines (line-clamp-2 + break-words),
+        // never a single-line ellipsis that eats party names.
+        expect(parts).toContain('line-clamp-2 break-words');
+        // Card metadata rows keep wrapping (status badge + date + size).
+        expect(parts).toContain('flex flex-wrap items-center gap-1.5');
+        // Dark-mode pill contrast preserved for the litigation lifecycle.
+        expect(parts).toContain('dark:text-green-300');
+        expect(parts).toContain('dark:text-blue-300');
+        expect(parts).toContain('dark:text-orange-300');
     });
 });
