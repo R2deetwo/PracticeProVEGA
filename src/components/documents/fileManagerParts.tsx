@@ -21,7 +21,7 @@ import { Z_CLASS } from '../../overlays/constants';
 
 // Light-mode aesthetic per the owner's craft spec: white cards, hairline
 // borders, slate-900 titles, slate-500 metadata. Dark classes preserved.
-const CARD = 'bg-white dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-xl hover:border-primary-400/70 hover:shadow-sm transition-all';
+const CARD = 'bg-white dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-lg hover:border-primary-400/70 hover:shadow-sm transition-all';
 const GRID_COLS = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3';
 const KEBAB = 'p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-zinc-700 transition-colors flex-shrink-0';
 
@@ -366,7 +366,7 @@ export const FolderListContent: React.FC<FolderListContentProps> = ({
             {docFiles.length > 0 ? (
                 <div>
                     <SectionLabel label="Files" count={docFiles.length} />
-                    <div className="overflow-x-auto custom-scrollbar border border-slate-200 dark:border-zinc-700 rounded-xl bg-white dark:bg-zinc-800/60">
+                    <div className="overflow-x-auto custom-scrollbar border border-slate-200 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800/60">
                         <Table density="compact">
                             <TableHeader className="bg-slate-50 dark:bg-zinc-900/60 border-b border-slate-200 dark:border-zinc-700">
                                 <tr>

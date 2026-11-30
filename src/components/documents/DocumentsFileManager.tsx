@@ -420,7 +420,7 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                         {newMenuOpen && (
                             <>
                                 <div className={`fixed inset-0 ${Z_CLASS.panelOverlay}`} onClick={() => setNewMenuOpen(false)} />
-                                <div className={`absolute right-0 top-full mt-1 ${Z_CLASS.panelFloat} w-56 bg-white dark:bg-zinc-800 rounded-xl shadow-xl border border-slate-200 dark:border-zinc-700 py-1.5`}>
+                                <div className={`absolute right-0 top-full mt-1 ${Z_CLASS.panelFloat} w-56 bg-white dark:bg-zinc-800 rounded-lg shadow-xl border border-slate-200 dark:border-zinc-700 py-1.5`}>
                                     <Button variant="bare" 
                                         onClick={() => { setNewMenuOpen(false); onCreateDocument({ matterId: currentMatterId, categoryId: uploadCategoryId }); }}
                                         className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700"
