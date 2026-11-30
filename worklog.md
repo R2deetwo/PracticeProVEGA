@@ -21189,3 +21189,24 @@ classes all preserved). Suite: 4392 passed + 1 skipped (was 4385).
 **Gates (all green):** tsc 0/0 · eslint 0 errors · ui-primitives ratchet
 2170 = baseline (new controls are ui/ Button primitives — zero raw
 elements added) · vitest 4392 + 1 skipped · vite production build ✓.
+
+**Round 41 close-out (ship record + deploy-pipeline repair):** pushed as
+90a6c719; APK bot auto-released build-1357 (v1.0.941) on top as 43299bfc.
+CI on 90a6c719: Tests / E2E smoke / CodeQL / Build Android APK GREEN;
+Deploy to Staging failed — and so did the production Vercel dispatches:
+the long-pinned `vercel@59.16.0` CLI began failing DETERMINISTICALLY at
+the deploy finalize call (full 5.5MB upload succeeds → "Error: fetch
+failed" on API finalization) across 6 runs / 3+ distinct runners, staging
+and production alike; Vercel status page green, Convex deploys fine, and
+the workflow's free-tier-cap grep never matched — old CLI vs today's
+Vercel API. Fix: deliberate CLI bump to `vercel@68.0.0` (950e4a4e,
+vercel-production-deploy.yml first) — the feared 60+ breakage
+("Could not retrieve Project Settings" on `vercel pull`) did NOT occur;
+the dispatched production deploy (run 46533523894, pinned to bot commit
+43299bfc) went green. Propagated the same bump to staging-deploy.yml +
+production-deploy.yml (promote). LIVE-VERIFIED
+https://practice-pro-vega.vercel.app/version.json: healthy, v1.0.941 /
+build-1357 / sha 43299bfc — Round 41 craft live on production.
+Also this round: poll_ci_commit.sh / poll_prod_deploys_r37.sh PAT
+extraction now tolerates creds.json's `github` being a bare PAT string
+(not a {pat} object) — the "no runs yet for 9 minutes" footgun.
