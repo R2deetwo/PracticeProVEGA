@@ -20,7 +20,11 @@ import {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DocumentsFileManager — the Google Drive–style middle panel of Documents
-// (Round 39; Round 40 legibility pass 2026-12-01). The hierarchy is VIRTUAL
+// (Round 39; Round 40 legibility pass; Round 41 Stitch-craft pass
+// 2026-12-01 — the owner's Google Stitch mockup: richer file rows (badge →
+// bold title → parties subtitle → hairline divider → size/ext + date footer),
+// folder rows with icon tiles + chevrons, and search file matches grouped
+// under their parent folder). The hierarchy is VIRTUAL
 // and FLAT (derived from matters/documents/custom folders — see
 // src/utils/documentFolderTree.ts): each matter's documents sit directly
 // inside its folder, so existing files organize themselves on first paint,
@@ -131,6 +135,17 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
 
     const flat = useMemo(() => flattenTree(tree), [tree]);
     const crumbs = useMemo(() => breadcrumbNodes(tree, path), [tree, path]);
+    // Round 41: which folder each document lives in — used by the grouped
+    // search results ("Matches in <folder>" + View-folder link).
+    const parentByDocId = useMemo(() => {
+        const m = new Map<string, FolderNode>();
+        const visit = (node: FolderNode) => {
+            node.docs.forEach(d => m.set(d.id, node));
+            node.children.forEach(visit);
+        };
+        visit(tree);
+        return m;
+    }, [tree]);
     const current: FolderNode = path.length ? (flat.get(path[path.length - 1]) || tree) : tree;
 
     const navigateTo = useCallback((nodeId: string) => {
@@ -360,6 +375,19 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                                 inputClassName="w-full pl-9 pr-2 py-2 text-sm bg-transparent border-0 focus:ring-0"
                             />
                         </div>
+                        {/* Round 41: clear affordance inside the search control
+                            (the Stitch mockup's ✕) — one tap resets the query. */}
+                        {search.length > 0 && (
+                            <Button variant="bare" 
+                                onClick={() => setSearch('')}
+                                aria-label="Clear search" title="Clear search"
+                                className="flex-shrink-0 px-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 transition-colors"
+                            >
+                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </Button>
+                        )}
                         <div className="flex items-center gap-0.5 px-1.5 border-l border-slate-200 dark:border-zinc-700 flex-shrink-0">
                             <Button variant="bare" 
                                 onClick={() => setSearchScope('all')}
@@ -482,6 +510,7 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                         selectedDocId={selectedDocId}
                         isTouch={isTouch}
                         categoryName={categoryName}
+                        parentOf={(d) => parentByDocId.get(d.id)}
                         onOpenFolder={(node) => { setSearch(''); openFolder(node); }}
                         onSelect={onDocSingleClick}
                         onOpen={onDocOpen}

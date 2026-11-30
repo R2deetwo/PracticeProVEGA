@@ -21139,3 +21139,53 @@ deploys dispatched pinned to the bot commit 685c3a51 (build-1355,
 v1.0.939): Vercel ✓ Convex ✓. Live-verified
 https://practice-pro-vega.vercel.app/version.json: healthy, v1.0.939 /
 build-1355 / sha 685c3a51.
+
+### Round 41 — Documents middle panel: the owner's Google Stitch mockup craft (2026-12-01)
+
+**Trigger:** owner shared two Google Stitch mockups of the Documents section
+(dark theme, 3-pane shell) and asked to focus ONLY on the middle panel —
+"the panel where the documents are clicked to open them" — without touching
+the viewport; the right-hand toolbar could change only if necessary. The
+right panel already matched (breadcrumb + edit/fullscreen/Share + Preview /
+ALDIA Analysis / History tabs), so the round is entirely middle-panel craft.
+
+**File rows (fileManagerParts.tsx DocRow/DocCard):** Stitch anatomy — status
+badge row (court lifecycle DRAFT/FILED/SERVED/CONFIRMED, now "Signed
+Original" for signed docs per the mockup's green pill) → bold line-clamp-2
+title → gray subtitle (parties from extractedMetadata.partiesInvolved joined
+" & ", else the search-match/matter hint) → hairline divider → meta footer
+"size · EXT" left + date right (content-only docs show the category name).
+Selection = ring + the mockup's LEFT accent bar (absolute w-1 primary-500
+edge). Same anatomy on the wide grid cards (footer via mt-auto).
+
+**Folder rows (FolderRow/FolderCard):** folder icon now sits in a soft
+rounded tile (amber/slate/sky per kind) matching the file-type tiles; a right
+chevron (aria-hidden wrapper) gives the open affordance; zero-doc folders
+say "· empty matter" / "· empty" (the mockup's "Empty matter" row); suit
+chip + count + modified unchanged. Card gaps 8→12px (space-y-3, grid gap-3).
+
+**Section headers + search UX:** SectionLabel upgraded — count now
+primary-tinted, hint RIGHT-aligned (ml-auto), optional action slot. The
+search control gains an ✕ clear button (appears when query non-empty).
+SearchResults REPLACED flat "Matching Files" with per-parent-folder groups:
+header "Matches in <folder label>" + count + "View folder" link that jumps
+straight into that folder (the mockup's "MATCHES IN CHINEDU AND SONS (1) /
+View parent folder"). DocumentsFileManager computes parentByDocId (traversal
+over the virtual tree) and passes parentOf to SearchResults. No-matches empty
+state preserved.
+
+**Untouched per the owner:** viewport/shell (SplitMasterDetail), left nav,
+DocumentList header, breadcrumb bar, toolbar cluster, right
+DocumentDetailView. Zero backend/data changes — pure presentational round.
+
+**Tests:** new tests/unit/round41Dom.test.ts (7 pins): empty-matter row +
+right-aligned auto-organized hint; chevron affordance; parties subtitle +
+"2.4 MB · PDF" footer + divider; grid parity; selection ring + accent bar;
+grouped search headers + View-folder jump (fires onOpenFolder with the
+matter node); no-matches state. round39Dom/round39/documentPreviewFullscreen
+pins still green (line-clamp-2 break-words, flex-wrap gap-1.5, dark pill
+classes all preserved). Suite: 4392 passed + 1 skipped (was 4385).
+
+**Gates (all green):** tsc 0/0 · eslint 0 errors · ui-primitives ratchet
+2170 = baseline (new controls are ui/ Button primitives — zero raw
+elements added) · vitest 4392 + 1 skipped · vite production build ✓.

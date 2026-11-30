@@ -13,19 +13,22 @@ import { Z_CLASS } from '../../overlays/constants';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // fileManagerParts.tsx — presentational building blocks of the Drive-style
-// Documents file manager (Round 39 build; Round 40 legibility pass 2026-12-01:
-// flat matter folders, spacious row-card default view, wide grid cards,
-// single-line action labels). Everything here is pure UI: callbacks in,
-// pixels out. All tree/data logic lives in documentFolderTree.ts +
-// DocumentsFileManager.tsx.
+// Documents file manager (Round 39 build; Round 40 legibility pass 2026-12-01;
+// Round 41 Stitch-craft pass 2026-12-01 — the owner's Google Stitch mockup:
+// badge → bold title → gray parties subtitle → hairline divider → size/ext +
+// date footer on every file row/card, folder icons in soft tiles with a
+// right chevron, search file matches GROUPED under their parent folder with
+// a View-folder link, selection carries a left accent edge). Everything here
+// is pure UI: callbacks in, pixels out. All tree/data logic lives in
+// documentFolderTree.ts + DocumentsFileManager.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Light-mode aesthetic per the owner's craft spec: white cards, hairline
 // borders, slate-900 titles, slate-500 metadata. Dark classes preserved.
-const CARD = 'bg-white dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-lg hover:border-primary-400/70 hover:shadow-sm transition-all';
+const CARD = 'relative bg-white dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-lg hover:border-primary-400/70 hover:shadow-sm transition-all';
 // Round 40: WIDE cards only — cramped 3–5 column tiles truncated titles to
 // 3–4 characters. One column on phones, 2 in small panels, 3–4 max on XL.
-const GRID_COLS = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3';
+const GRID_COLS = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3';
 const KEBAB = 'p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-zinc-700 transition-colors flex-shrink-0';
 // Every action label stays on ONE line — never stacks into a narrow column.
 const ACTION_NOWRAP = 'whitespace-nowrap';
@@ -53,6 +56,14 @@ const FOLDER_ICON_COLORS: Record<string, string> = {
     custom: 'text-sky-500',
 };
 
+// Round 41: folder icons sit in a soft rounded tile (the Stitch mockup's
+// icon-in-tile look) so folder rows read with the same rhythm as file rows.
+const FOLDER_TILES: Record<string, string> = {
+    matter: 'bg-amber-100 dark:bg-amber-900/30',
+    general: 'bg-slate-100 dark:bg-zinc-700/60',
+    custom: 'bg-sky-100 dark:bg-sky-900/30',
+};
+
 /** Status badge: court processes carry their litigation lifecycle (DRAFT /
  *  FILED / SERVED / CONFIRMED); other files show a soft category chip. */
 export const DocStatusBadge: React.FC<{ doc: Document; categoryName?: string }> = ({ doc, categoryName }) => {
@@ -71,7 +82,7 @@ export const DocStatusBadge: React.FC<{ doc: Document; categoryName?: string }> 
         );
     }
     if (doc.signedAt) {
-        return <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-3xs font-black uppercase tracking-tight border bg-green-50 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-300 dark:border-green-800">SIGNED</span>;
+        return <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-3xs font-black uppercase tracking-tight border bg-green-50 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-300 dark:border-green-800">Signed Original</span>;
     }
     if (categoryName) {
         return (
@@ -83,11 +94,14 @@ export const DocStatusBadge: React.FC<{ doc: Document; categoryName?: string }> 
     return null;
 };
 
-const SectionLabel: React.FC<{ label: string; count?: number; hint?: string }> = ({ label, count, hint }) => (
-    <div className="flex items-baseline gap-2 px-1 mb-2">
-        <h4 className="text-2xs font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500">{label}</h4>
-        {typeof count === 'number' && <span className="text-2xs font-bold text-slate-300 dark:text-zinc-600">{count}</span>}
-        {hint && <span className="text-2xs text-slate-300 dark:text-zinc-600 truncate">{hint}</span>}
+const SectionLabel: React.FC<{ label: string; count?: number; hint?: string; action?: React.ReactNode }> = ({ label, count, hint, action }) => (
+    <div className="flex items-baseline gap-2 px-1 mb-2 min-w-0">
+        <h4 className="text-2xs font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500 flex-shrink-0">{label}</h4>
+        {typeof count === 'number' && <span className="text-2xs font-bold text-primary-600 dark:text-primary-400 flex-shrink-0">{count}</span>}
+        <div className="ml-auto flex items-center gap-2 min-w-0">
+            {hint && <span className="text-2xs text-slate-400 dark:text-zinc-500 truncate text-right">{hint}</span>}
+            {action}
+        </div>
     </div>
 );
 
@@ -103,6 +117,7 @@ interface FolderCardProps {
 
 const FolderCard: React.FC<FolderCardProps> = ({ node, isDropTarget, onOpen, onMenu, onDropOnFolder }) => {
     const iconColor = FOLDER_ICON_COLORS[node.kind] || 'text-slate-400';
+    const tile = FOLDER_TILES[node.kind] || 'bg-slate-100 dark:bg-zinc-700/60';
     return (
         <div
             role="button"
@@ -115,7 +130,9 @@ const FolderCard: React.FC<FolderCardProps> = ({ node, isDropTarget, onOpen, onM
             className={`${CARD} p-3 flex flex-col gap-2 cursor-pointer ${isDropTarget ? 'ring-2 ring-primary-400 border-primary-400' : ''}`}
         >
             <div className="flex items-start justify-between gap-1">
-                <LargeFolderIcon className={`w-7 h-7 ${iconColor} flex-shrink-0`} />
+                <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${tile}`}>
+                    <LargeFolderIcon className={`w-6 h-6 ${iconColor}`} />
+                </div>
                 <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(); }} className={KEBAB} aria-label="Folder options">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 6h.01M12 12h.01M12 18h.01" />
@@ -138,6 +155,7 @@ const FolderCard: React.FC<FolderCardProps> = ({ node, isDropTarget, onOpen, onM
                     </Tooltip>
                 )}
                 <span className="font-bold">{node.totalDocs} item{node.totalDocs !== 1 ? 's' : ''}</span>
+                {node.totalDocs === 0 && <span className="truncate">· {node.kind === 'matter' ? 'empty matter' : 'empty'}</span>}
                 {node.lastModified && <span className="truncate">· {formatDateSafe(node.lastModified)}</span>}
             </div>
         </div>
@@ -163,6 +181,12 @@ interface DocCardProps {
 
 const DocCard: React.FC<DocCardProps> = ({ doc, selected, isTouch, categoryName, showAssign, onSelect, onOpen, onMenu, onAssignToMatter, onDragStart, onDragEnd, matterHint }) => {
     const fileName = doc.file?.name || doc.title;
+    // Round 41 subtitle: the parties the analysis extracted, else the
+    // match/matter hint — the gray second line under the bold title.
+    const subtitle = doc.extractedMetadata?.partiesInvolved?.length
+        ? doc.extractedMetadata.partiesInvolved.join(' & ')
+        : matterHint;
+    const ext = fileExtensionSafe(fileName, '');
     return (
         <div
             draggable={!isTouch && !!onDragStart}
@@ -173,6 +197,8 @@ const DocCard: React.FC<DocCardProps> = ({ doc, selected, isTouch, categoryName,
             title={doc.title}
             className={`${CARD} p-3 flex flex-col gap-2 cursor-pointer ${selected ? 'ring-2 ring-primary-400 border-primary-400' : ''}`}
         >
+            {/* Selection accent — the mockup's left blue edge. */}
+            {selected && <span aria-hidden="true" className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-primary-500" />}
             <div className="flex items-start justify-between gap-1">
                 {getFileIcon(fileName, doc.file?.type)}
                 <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(); }} className={KEBAB} aria-label="More options">
@@ -181,13 +207,20 @@ const DocCard: React.FC<DocCardProps> = ({ doc, selected, isTouch, categoryName,
                     </svg>
                 </Button>
             </div>
-            <Tooltip text={doc.title}>
-                <p className="text-sm font-semibold text-slate-900 dark:text-white leading-snug line-clamp-2 break-words min-h-[2rem]">{doc.title}</p>
-            </Tooltip>
-            <div className="mt-auto flex flex-wrap items-center gap-1.5 text-3xs text-slate-500 dark:text-zinc-400">
+            <div className="flex flex-wrap items-center gap-1.5">
                 <DocStatusBadge doc={doc} categoryName={categoryName} />
-                <span className="truncate">{matterHint || formatDateSafe(doc.dateFiled)}</span>
-                {doc.file && <span className="flex-shrink-0">· {formatBytes(doc.file.size)}</span>}
+                {doc.analysisState === 'complete' && <SparklesIcon className="w-3 h-3 text-purple-500 flex-shrink-0" />}
+            </div>
+            <Tooltip text={doc.title}>
+                {/* Round 40: clean line-clamp-2 title on WIDE cards — full
+                    label legible; no inner truncate spans eating party names. */}
+                <p className="text-sm font-semibold text-slate-900 dark:text-white leading-snug line-clamp-2 break-words">{doc.title}</p>
+            </Tooltip>
+            {subtitle && <p className="-mt-1 text-xs text-slate-500 dark:text-zinc-400 truncate">{subtitle}</p>}
+            {/* Meta footer — below a hairline divider, Drive-style. */}
+            <div className="mt-auto pt-2 border-t border-slate-100 dark:border-zinc-700/60 flex flex-wrap items-center gap-1.5 text-3xs text-slate-500 dark:text-zinc-400">
+                <span className="font-bold truncate">{doc.file ? `${formatBytes(doc.file.size)}${ext ? ` · ${ext.toUpperCase()}` : ''}` : categoryName || 'Document'}</span>
+                <span className="ml-auto pl-2 whitespace-nowrap flex-shrink-0">{formatDateSafe(doc.dateFiled)}</span>
             </div>
             {showAssign && onAssignToMatter && (
                 <Button variant="bare" 
@@ -308,6 +341,7 @@ interface FolderRowProps {
 
 const FolderRow: React.FC<FolderRowProps> = ({ node, isDropTarget, onOpen, onMenu, onDropOnFolder }) => {
     const iconColor = FOLDER_ICON_COLORS[node.kind] || 'text-slate-400';
+    const tile = FOLDER_TILES[node.kind] || 'bg-slate-100 dark:bg-zinc-700/60';
     return (
         <div
             role="button"
@@ -319,7 +353,10 @@ const FolderRow: React.FC<FolderRowProps> = ({ node, isDropTarget, onOpen, onMen
             title={node.label}
             className={`${CARD} flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer ${isDropTarget ? 'ring-2 ring-primary-400 border-primary-400' : ''}`}
         >
-            <LargeFolderIcon className={`w-6 h-6 ${iconColor} flex-shrink-0`} />
+            {/* Round 41: icon in a soft tile + right chevron affordance. */}
+            <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${tile}`}>
+                <LargeFolderIcon className={`w-6 h-6 ${iconColor}`} />
+            </div>
             <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug line-clamp-2 break-words">{node.label}</p>
                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
@@ -331,9 +368,13 @@ const FolderRow: React.FC<FolderRowProps> = ({ node, isDropTarget, onOpen, onMen
                         </Tooltip>
                     )}
                     <span className="font-bold">{node.totalDocs} item{node.totalDocs !== 1 ? 's' : ''}</span>
+                    {node.totalDocs === 0 && <span className="truncate">· {node.kind === 'matter' ? 'empty matter' : 'empty'}</span>}
                     {node.lastModified && <span className="truncate">· modified {formatDateSafe(node.lastModified)}</span>}
                 </div>
             </div>
+            <span aria-hidden="true" className="flex-shrink-0">
+                <ChevronRightIcon className="w-4 h-4 text-slate-300 dark:text-zinc-600" />
+            </span>
             <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(); }} className={KEBAB} aria-label="Folder options">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 6h.01M12 12h.01M12 18h.01" />
@@ -360,6 +401,12 @@ interface DocRowProps {
 
 export const DocRow: React.FC<DocRowProps> = ({ doc, selected, isTouch, categoryName, showAssign, onSelect, onOpen, onMenu, onAssignToMatter, onDragStart, onDragEnd, matterHint }) => {
     const fileName = doc.file?.name || doc.title;
+    // Round 41 subtitle: the parties the analysis extracted, else the
+    // match/matter hint — the gray second line under the bold title.
+    const subtitle = doc.extractedMetadata?.partiesInvolved?.length
+        ? doc.extractedMetadata.partiesInvolved.join(' & ')
+        : matterHint;
+    const ext = fileExtensionSafe(fileName, '');
     return (
         <div
             draggable={!isTouch && !!onDragStart}
@@ -370,15 +417,20 @@ export const DocRow: React.FC<DocRowProps> = ({ doc, selected, isTouch, category
             title={doc.title}
             className={`${CARD} flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer ${selected ? 'ring-2 ring-primary-400 border-primary-400' : ''}`}
         >
+            {/* Selection accent — the mockup's left blue edge. */}
+            {selected && <span aria-hidden="true" className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-primary-500 flex-shrink-0" />}
             {getFileIcon(fileName, doc.file?.type)}
             <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-slate-900 dark:text-white leading-snug line-clamp-2 break-words">{doc.title}</p>
-                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
+                <div className="flex flex-wrap items-center gap-1.5">
                     <DocStatusBadge doc={doc} categoryName={categoryName} />
-                    {matterHint && <span className="truncate">{matterHint}</span>}
                     {doc.analysisState === 'complete' && <SparklesIcon className="w-3 h-3 text-purple-500 flex-shrink-0" />}
-                    <span className="whitespace-nowrap">{formatDateSafe(doc.dateFiled)}</span>
-                    {doc.file && <span className="flex-shrink-0 whitespace-nowrap">· {formatBytes(doc.file.size)}</span>}
+                </div>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white leading-snug line-clamp-2 break-words">{doc.title}</p>
+                {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400 truncate">{subtitle}</p>}
+                {/* Meta footer — below a hairline divider, Drive-style. */}
+                <div className="mt-1.5 pt-1.5 border-t border-slate-100 dark:border-zinc-700/60 flex items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
+                    <span className="font-bold truncate">{doc.file ? `${formatBytes(doc.file.size)}${ext ? ` · ${ext.toUpperCase()}` : ''}` : categoryName || 'Document'}</span>
+                    <span className="ml-auto pl-2 whitespace-nowrap flex-shrink-0">{formatDateSafe(doc.dateFiled)}</span>
                 </div>
             </div>
             {showAssign && onAssignToMatter && (
@@ -436,7 +488,7 @@ export const FolderRowsContent: React.FC<FolderRowsContentProps> = ({
                         count={visibleFolders.length}
                         hint={current.kind === 'root' ? `auto-organized by ${matterLabel.toLowerCase()}` : undefined}
                     />
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                         {visibleFolders.map(node => (
                             <FolderRow
                                 key={node.id}
@@ -453,7 +505,7 @@ export const FolderRowsContent: React.FC<FolderRowsContentProps> = ({
             {docFiles.length > 0 ? (
                 <div>
                     <SectionLabel label="Files" count={docFiles.length} />
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                         {docFiles.map(doc => (
                             <DocRow
                                 key={doc.id}
@@ -498,23 +550,44 @@ export interface SearchResultsProps {
     selectedDocId: string | null;
     isTouch: boolean;
     categoryName: (id?: string) => string | undefined;
+    /** Round 41: the folder each hit lives in — file matches group under
+        their parent folder's header with a one-click jump to it. */
+    parentOf?: (doc: Document) => FolderNode | undefined;
     onOpenFolder: (node: FolderNode) => void;
     onSelect: (doc: Document) => void;
     onOpen: (doc: Document) => void;
     onMenu: (doc: Document) => void;
 }
 
-export const SearchResults: React.FC<SearchResultsProps> = ({ hits, folderHits, docs, view, selectedDocId, isTouch, categoryName, onOpenFolder, onSelect, onOpen, onMenu }) => {
+export const SearchResults: React.FC<SearchResultsProps> = ({ hits, folderHits, docs, view, selectedDocId, isTouch, categoryName, parentOf, onOpenFolder, onSelect, onOpen, onMenu }) => {
     const fieldLabel: Record<string, string> = {
         title: 'title match', matter: 'matter match', suit: 'suit number match',
         category: 'category match', folder: 'folder match',
     };
+
+    // Round 41: group the file hits under their parent folder — the Stitch
+    // search layout ("MATCHES IN CHINEDU AND SONS (1)" + View-folder link),
+    // so every hit shows WHERE it lives, not just that it matched.
+    const groups: { node: FolderNode | undefined; hits: { doc: Document; field: string }[] }[] = [];
+    const groupIndex = new Map<string, number>();
+    hits.forEach(h => {
+        const parent = parentOf?.(h.doc);
+        const key = parent ? parent.id : 'ungrouped';
+        let idx = groupIndex.get(key);
+        if (idx === undefined) {
+            idx = groups.length;
+            groupIndex.set(key, idx);
+            groups.push({ node: parent, hits: [] });
+        }
+        groups[idx].hits.push(h);
+    });
+
     return (
         <div className="pb-24 space-y-5">
             {folderHits.length > 0 && (
                 <div>
                     <SectionLabel label="Matching Folders" count={folderHits.length} />
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                         {folderHits.map(node => (
                             <Button variant="bare"  key={node.id} onClick={() => onOpenFolder(node)}
                                 className={`w-full flex items-center gap-3 p-3 sm:px-4 ${CARD} text-left`}>
@@ -531,48 +604,61 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ hits, folderHits, 
                     </div>
                 </div>
             )}
-            <div>
-                <SectionLabel label="Matching Files" count={hits.length} />
-                {hits.length === 0 && docs.length === 0 && folderHits.length === 0 ? (
-                    <div className="py-12 flex flex-col items-center text-center">
-                        <DocumentIcon className="w-10 h-10 text-slate-200 dark:text-zinc-700 mb-3" />
-                        <p className="text-sm font-bold text-slate-500">No matches</p>
-                        <p className="text-xs text-slate-400 mt-1">Try another term — titles, party names, suit numbers and categories are searched.</p>
-                    </div>
-                ) : view === 'grid' ? (
-                    <div className={GRID_COLS}>
-                        {hits.map(h => (
-                            <DocCard
-                                key={h.doc.id}
-                                doc={h.doc}
-                                selected={selectedDocId === h.doc.id}
-                                isTouch={isTouch}
-                                categoryName={categoryName(h.doc.categoryId)}
-                                onSelect={() => onSelect(h.doc)}
-                                onOpen={() => onOpen(h.doc)}
-                                onMenu={() => onMenu(h.doc)}
-                                matterHint={fieldLabel[h.field]}
-                            />
-                        ))}
-                    </div>
-                ) : (
-                    <div className="space-y-2">
-                        {hits.map(h => (
-                            <DocRow
-                                key={h.doc.id}
-                                doc={h.doc}
-                                selected={selectedDocId === h.doc.id}
-                                isTouch={isTouch}
-                                categoryName={categoryName(h.doc.categoryId)}
-                                onSelect={() => onSelect(h.doc)}
-                                onOpen={() => onOpen(h.doc)}
-                                onMenu={() => onMenu(h.doc)}
-                                matterHint={fieldLabel[h.field]}
-                            />
-                        ))}
-                    </div>
-                )}
-            </div>
+            {groups.map(g => (
+                <div key={g.node ? g.node.id : 'ungrouped'}>
+                    <SectionLabel
+                        label={g.node ? `Matches in ${g.node.label}` : 'Matches'}
+                        count={g.hits.length}
+                        action={g.node ? (
+                            <Button variant="bare" 
+                                onClick={() => onOpenFolder(g.node!)}
+                                className="whitespace-nowrap text-2xs font-bold text-primary-600 dark:text-primary-400 hover:underline"
+                                title="Open this folder"
+                            >View folder</Button>
+                        ) : undefined}
+                    />
+                    {view === 'grid' ? (
+                        <div className={GRID_COLS}>
+                            {g.hits.map(h => (
+                                <DocCard
+                                    key={h.doc.id}
+                                    doc={h.doc}
+                                    selected={selectedDocId === h.doc.id}
+                                    isTouch={isTouch}
+                                    categoryName={categoryName(h.doc.categoryId)}
+                                    onSelect={() => onSelect(h.doc)}
+                                    onOpen={() => onOpen(h.doc)}
+                                    onMenu={() => onMenu(h.doc)}
+                                    matterHint={fieldLabel[h.field]}
+                                />
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="space-y-3">
+                            {g.hits.map(h => (
+                                <DocRow
+                                    key={h.doc.id}
+                                    doc={h.doc}
+                                    selected={selectedDocId === h.doc.id}
+                                    isTouch={isTouch}
+                                    categoryName={categoryName(h.doc.categoryId)}
+                                    onSelect={() => onSelect(h.doc)}
+                                    onOpen={() => onOpen(h.doc)}
+                                    onMenu={() => onMenu(h.doc)}
+                                    matterHint={fieldLabel[h.field]}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </div>
+            ))}
+            {hits.length === 0 && docs.length === 0 && folderHits.length === 0 && (
+                <div className="py-12 flex flex-col items-center text-center">
+                    <DocumentIcon className="w-10 h-10 text-slate-200 dark:text-zinc-700 mb-3" />
+                    <p className="text-sm font-bold text-slate-500">No matches</p>
+                    <p className="text-xs text-slate-400 mt-1">Try another term — titles, party names, suit numbers and categories are searched.</p>
+                </div>
+            )}
         </div>
     );
 };
