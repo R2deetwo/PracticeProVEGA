@@ -6,13 +6,13 @@
   "commitTime": "2026-11-27T18:36:23Z",
   "status": "healthy",
   "stableSince": "2026-11-28T13:32:20.818Z",
-  "apkVersion": "1.0.939",
-  "apkVersionCode": 10939,
-  "apkUrl": "https://github.com/R2deetwo/PracticeProVEGA/releases/download/build-1355/practicepro-1.0.939-release.apk",
+  "apkVersion": "1.0.940",
+  "apkVersionCode": 10940,
+  "apkUrl": "https://github.com/R2deetwo/PracticeProVEGA/releases/download/build-1356/practicepro-1.0.940-release.apk",
   "apkBuildStatus": "healthy",
-  "apkBuiltAt": "2026-11-30T20:43:11.678Z",
+  "apkBuiltAt": "2026-11-30T20:59:39.235Z",
   "markedHealthyAt": "2026-11-28T13:32:20.818Z",
   "apkChannel": "release",
-  "apkSha256": "531646f1c50fbd02d230f09692e0e7c19a65bf7b78c9e94b43f47b7f31c63d03",
+  "apkSha256": "760f17944566dc3c4d611ddef971dae30081f3e36429b48fe05effb9f8117fac",
   "apkSizeBytes": 24767259
 }
