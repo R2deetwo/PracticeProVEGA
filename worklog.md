@@ -21048,3 +21048,20 @@ horizontal overflow (tables scroll internally on mobile).
 **Gates (all green):** tsc 0/0 · eslint 0 errors · ui-primitives ratchet
 2170 ≤ baseline (improved) · vitest 4388 passed + 1 skipped (4362 + 26)
 · vite production build ✓.
+
+**Round 39 close-out (ship record):** pushed in two commits — 8bf7ab09
+(the feature) + 0549409f (rounded-xl → rounded-lg fix, caught by CI's
+design-token P4 gate which the local gate run had missed: 3 deprecated-scale
+uses grew the ratchet 74 → 77). CI on 0549409f ALL GREEN: Tests, E2E smoke,
+CodeQL, Build Android APK, Deploy to Staging. The staging Vercel step
+failed twice on transient runner↔Vercel network ("Error: fetch failed"
+after a 5-minute 5.5MB upload crawl) — succeeded on the third attempt
+without any code change; production deploys were unaffected. The sandbox's
+stale clone also carried a dead PAT in its remote URL (the creds.json PAT
+was still valid — rotated it back in) and the dispatch script's token
+extraction ate the `x-access-token:` prefix (fixed in the script). APK
+build-1353 (v1.0.937) auto-released; production deploys dispatched pinned
+to the bot commit b9227429 (Round 34/37 pattern) — Vercel ✓ Convex ✓
+(convex push carries the new documentFolders table + customFolderId field);
+live-verified https://practice-pro-vega.vercel.app/version.json: healthy,
+v1.0.937 / build-1353 / sha b9227429.
