@@ -21126,3 +21126,16 @@ flat/rows pins added).
 2170 = baseline (table view removal offset by the new search-suffix
 buttons, all on ui/ primitives) · vitest 4385 + 1 skipped · vite production
 build ✓.
+
+**Round 40 close-out (ship record):** pushed as 71a50dec + merge e4231326
+(APK bot had landed build-1354 mid-round; version.json conflict resolved
+in favor of the bot's release metadata). CI on e4231326 ALL GREEN — Tests,
+E2E smoke, CodeQL, Build Android APK, Deploy to Staging (5/5). Poller
+footgun: creds.json carried a dead `github` PAT ("no runs yet" for 5
+minutes while CI was actually already green) — the live PAT lives in the
+repo remote URL (user:token form; also mind the username prefix when
+extracting for API calls); synced it back into creds.json. Production
+deploys dispatched pinned to the bot commit 685c3a51 (build-1355,
+v1.0.939): Vercel ✓ Convex ✓. Live-verified
+https://practice-pro-vega.vercel.app/version.json: healthy, v1.0.939 /
+build-1355 / sha 685c3a51.
