@@ -21623,3 +21623,14 @@ standard asked for:
 ui-primitives 2169 = baseline (ratchet held; the ModelMenu's raw <button>
 rows replaced by MenuItem — net raw-button count down) · vitest 4456 + 1
 skipped · vite production build ✓.
+
+**Round 45 close-out (ship record):** round commit dbe76e20 pushed (rebased
+over the APK bot's build-1367 commits → head 0e12c08a). CI on dbe76e20 all
+green (Typecheck+unit / Playwright smoke / CodeQL / Deploy to Staging /
+Build Android APK / Workers Builds). Production deploy workflows dispatched
+pinned to 0e12c08a2037ecd85e79432944608c5837c28687 — Convex backend + Vercel
+frontend BOTH green. LIVE-VERIFIED https://practice-pro-vega.vercel.app/
+version.json: healthy, v1.0.951 / build-1367 / sha 0e12c08a — the shared
+dropdown standard, the ALOA top-row restructure (dead-center Vox, ⚙ always
+resting there, second headers gone), and the working Documents filters are
+LIVE on production.
