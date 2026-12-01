@@ -21501,3 +21501,20 @@ iconOnly-renders-children path.
 **Gates (all green):** tsc 0/0 · eslint 0 errors/77 warnings (ratchet
 held) · ui-primitives 2169 = baseline (no raw elements added) · vitest
 4432 passed + 1 skipped.
+
+**Round 44 close-out (ship record):** round commit 7543bf0e pushed; CI on
+7543bf0e all green (Tests / E2E smoke / CodeQL / Deploy to Staging / Build
+Android APK / Workers Builds). APK bot appended build-1365
+(1.0.949) → head c963c94d. Production deploy workflows dispatched pinned
+to c963c94db5276409b3b89f5aaff879d1d6d40400 — Convex backend + Vercel
+frontend BOTH green. LIVE-VERIFIED
+https://practice-pro-vega.vercel.app/version.json: healthy, v1.0.949 /
+build-1365 / sha c963c94d — dropdown/menu row contents left-aligned on
+production (Session Capture Export, Documents New menu, mobile doc/folder
+sheet rows).
+
+**Ops note (PAT):** the remote URL's embedded PAT (40-char, from the prior
+session) was DEAD at push time (Authentication failed); rotated the remote
+to the live PAT stored in /home/z/my-project/.secrets/creds.json and the
+push + all workflow dispatches went through. PAT rotation at engagement
+end still owed.
