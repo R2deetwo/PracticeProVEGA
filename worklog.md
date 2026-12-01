@@ -21436,3 +21436,12 @@ are action-button reveals, not tooltips; native `title` attributes
 gate clean (textPx stayed 72 — no arbitrary sizes added) · ui-primitives
 ratchet IMPROVED 2170 → 2169 (the removed floating close was one raw
 <button>; baseline re-locked) · vitest 4432 + 1 skipped · build ✓.
+
+**Round 43 close-out (ship record):** pushed as 46fe70d8 (round commit
+f44d54dc rebased over the APK bot's build-1362 commits). CI on 46fe70d8:
+Tests / E2E smoke / CodeQL / Build Android APK / Build Admin APK / Deploy
+to Staging ALL GREEN. Production deploys dispatched pinned to 46fe70d8 —
+Convex backend + Vercel frontend both green. LIVE-VERIFIED
+https://practice-pro-vega.vercel.app/version.json: healthy, v1.0.946 /
+build-1362 / sha 46fe70d8 — viewport-safe tooltip standard + Immersive
+Mode naming/close placement live on production.
