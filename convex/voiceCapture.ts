@@ -3235,3 +3235,267 @@ export const formatEndorsement = action({
   },
 });
 
+
+// ─── CONTEXT-AWARE VOX (ROUND 42: owner spec 2026-12-01) ────────────────────
+//     One formatting engine, seven surfaces. The main ALOA FAB keeps its
+//     global flows; inline surfaces (endorsement editor, calendar/event
+//     creation, research inputs, tasks, forms/dialogs, message composers)
+//     all call formatVoxText with a VoxContext {surface, mode,
+//     entityContext, formFields}. The Wispr-Flow-style cleanup — filler
+//     removal, self-correction resolution, surface-specific structuring —
+//     is the SAME intelligence layer in every surface, adapted by prompt.
+
+/**
+ * VOX_SURFACES — the surface union. Kept a plain string list so the action
+ * validator stays simple; the client mirrors this union in
+ * src/services/vox/types.ts and never invents other values.
+ */
+export const VOX_SURFACES = [
+  "endorsement",
+  "task",
+  "event",
+  "calendar",
+  "research",
+  "form",
+  "message",
+] as const;
+
+/**
+ * VOX_CORE_RULES — the Wispr-Flow-style transformations EVERY surface
+ * applies. Prefixed to each surface prompt so the no-invention guardrails
+ * are identical everywhere (the endorsement surface reuses its battle-
+ * tested prompt wholesale; the core rules there already cover these).
+ */
+export const VOX_CORE_RULES = `CORE RULES (apply on every surface):
+1. Strip spoken disfluencies: "uh", "um", "erm", "you know", "I mean", "like", stutters, repeated phrases, and false starts. Keep the final wording; discard the abandoned fragment entirely.
+2. Resolve inline self-corrections the way a person means them: "adjourned to Monday — sorry, Thursday next week" becomes "adjourned to Thursday next week"; "counsel Adeyemi — no, Adeoye appeared" becomes "counsel Adeoye appeared".
+3. Fix punctuation and capitalisation. Nigerian English spellings (judgement, colour, learnt, practise as a verb) are correct — never Americanise.
+4. NEVER add anything that was not said: no names, dates, times, amounts, courts, citations, suit numbers or conclusions absent from the input. Facts are frozen exactly as spoken.
+5. Preserve every stated fact EXACTLY — names, dates, amounts (₦), suit numbers, statutes, Latin maxims, Nigerian legal terminology. Do not normalise or paraphrase them.
+6. If the text is already clean, return it unchanged.
+7. Return ONLY the requested output — no explanations, no quotes around it, no markdown fences.`;
+
+/** The seven surface-specific system prompts (exported for unit tests). */
+export const VOX_SURFACE_PROMPTS: Record<string, string> = {
+  endorsement: ENDORSEMENT_FORMAT_SYSTEM_PROMPT,
+  task: `${VOX_CORE_RULES}
+
+SURFACE — TASKS:
+T.1. Detect when the dictation contains MULTIPLE tasks or action items and split them into distinct "- " bullet items, one per task, in the order spoken.
+T.2. Each task line leads with its action in the imperative ("File the reply brief before Friday"), phrased from the spoken words — never re-invented.
+T.3. Capture an assignee or person mentioned ("Ada will...", "assign to Tunde") by keeping the name in the line exactly as spoken. When no assignee was spoken, none appears.
+T.4. Capture a due date/timeframe only when stated ("before Friday", "next week Tuesday", "by 12 March"). No date spoken → no date written. Never fabricate a deadline.
+T.5. One single task stays a single clean line — no bullet, no heading.`,
+  event: `${VOX_CORE_RULES}
+
+SURFACE — EVENTS:
+E.1. Structure the event details as clean labelled lines, in this order, omitting any the speaker did not give: Title; Date; Time; Location / court; Attendees; Notes.
+E.2. The Title line is a short imperative or noun phrase distilled from the spoken purpose ("Court hearing — Okafor v. Zenith Bank", "Client strategy meeting").
+E.3. Resolve relative dates ("tomorrow", "next Thursday") into concrete day names or dates ONLY when the entity context supplies TODAY; otherwise keep the relative phrase as spoken.
+E.4. Time-of-day stays exactly as spoken ("9 a.m.", "by 2 p.m."); never default a time the speaker did not state.
+E.5. Attendees are listed as spoken — counsel names, client names, team members. Never infer attendance.`,
+  calendar: `${VOX_CORE_RULES}
+
+SURFACE — CALENDAR (diary & scheduling entries):
+C.1. Resolve relative dates and times against the TODAY and ACTIVE DATE supplied in the entity context — "next Thursday" becomes the concrete date (YYYY-MM-DD) computed from TODAY; when the note anchors to the selected diary day ("on the 14th here"), resolve against ACTIVE DATE.
+C.2. Classify the entry category from what was said — court hearing / mention, meeting, deadline, reminder, or follow-up — and label it on a "Category:" line.
+C.3. Structure as labelled lines: Title; Category; Date; Time; Location / court; Matter / property (verbatim as referenced); Notes.
+C.4. Link a referenced matter or property by name exactly as spoken ("the Okafor matter", "the Ikeja property") — never guess a different name.
+C.5. Deadlines keep their lead time exactly ("two clear days before", "48 hours prior") — the phrase is the fact; do not compute a new date beyond the resolution rule C.1.
+C.6. Rough diary notes being reformatted keep every entry — one labelled block per entry, nothing dropped.`,
+  research: `${VOX_CORE_RULES}
+
+SURFACE — LEGAL RESEARCH:
+R.1. Distil the spoken question into ONE crisp, high-precision search query or issue statement. Strip conversational rambling and narration around the actual question.
+R.2. Preserve Nigerian statutory, procedural and case-law terms EXACTLY as spoken: section numbers, Constitution year and chapter, rules of court (e.g. the Fundamental Rights (Enforcement Procedure) Rules), Latin maxims, case names.
+R.3. Keep the operative jurisdiction/court words the speaker used ("in the Lagos Division", "before the Court of Appeal"); never add one they did not say.
+R.4. A spoken research note (not a question) is restructured as a clean summary: short paragraphs, "- " bullets only when the speaker listed distinct authorities or points.
+R.5. The output is the query/issue statement or the cleaned note — nothing else, no "Query:" prefix.`,
+  form: `${VOX_CORE_RULES}
+
+SURFACE — STRUCTURED FORM/FIELD EXTRACTION:
+F.1. You receive a FIELD LIST (key, label, type) and the CURRENT value of each field. Return ONLY a JSON object mapping field keys to extracted string values — {"fieldKey": "value"} — and NOTHING else.
+F.2. Extract a value ONLY when the dictation clearly supplies it; a field already holding a user-entered value is left alone (omit its key) unless the dictation explicitly restates it.
+F.3. Date/datetime fields: resolve relative dates against TODAY (supplied in context) and return "YYYY-MM-DD" for date fields, "YYYY-MM-DD HH:mm" (24-hour) for datetime fields with a stated time. A date with no stated time keeps date-only — never invent a time.
+F.4. Person/assignee fields take the spoken name verbatim. Never match a partial name to a different one.
+F.5. Description / notes / body fields take the cleaned narrative of the dictation (fillers removed, punctuation fixed) — the substance, never a summary that drops facts.
+F.6. When nothing maps, return {}.
+F.7. Output is STRICT JSON — no prose, no code fences.`,
+  message: `${VOX_CORE_RULES}
+
+SURFACE — MESSAGES:
+M.1. Format the dictated text as clear, natural message copy a colleague or client can read — ready for the user to review and send. This is a DRAFT: never write as if the message was already sent.
+M.2. Keep the speaker's voice and intent; a spoken greeting or sign-off ("good morning", "regards") stays only if spoken.
+M.3. Split distinct points into short paragraphs or "- " bullets when the speaker enumerated items; one topic stays one paragraph.
+M.4. Names, amounts, dates and references stay exactly as spoken. Professional register, no emoji added, no new content.
+M.5. Keep it honest: corrections the speaker made mid-message resolve per CORE rule 2 so the message reads clean.`,
+};
+
+/** buildVoxUserPrompt — assembles the per-surface user prompt (unit-tested). */
+export function buildVoxUserPrompt(args: {
+  surface: string;
+  mode: string;
+  text: string;
+  existingText?: string;
+  entityContext?: { key: string; value: string }[];
+  formFields?: { key: string; label?: string; type?: string; currentValue?: string }[];
+}): string {
+  const parts: string[] = [];
+  const ctx = (args.entityContext || []).filter((c) => c.key && c.value);
+  if (ctx.length > 0) {
+    parts.push(
+      "ENTITY CONTEXT (reference only — never copy from it into the output):\n" +
+        ctx.map((c) => `${c.key}: ${c.value}`).join("\n")
+    );
+  }
+  if (args.surface === "form") {
+    const fields = (args.formFields || []).slice(0, 24);
+    parts.push(
+      "FIELD LIST (return JSON values ONLY for fields the dictation supplies):\n" +
+        fields
+          .map((f) => {
+            const cur = (f.currentValue || "").trim();
+            return `- ${f.key} (label: ${f.label || f.key}${f.type ? `, type: ${f.type}` : ""}) = ${
+              cur ? `ALREADY FILLED: "${cur.slice(0, 200)}"` : "EMPTY"
+            }`;
+          })
+          .join("\n")
+    );
+  }
+  const modeNote =
+    args.mode === "append"
+      ? "MODE: APPEND — the text below was dictated onto an existing draft; the existing draft is supplied for context only."
+      : args.mode === "reformat"
+        ? "MODE: REFORMAT — this is existing rough/unformatted text; clean and structure it without adding anything."
+        : "MODE: DICTATE — this is a fresh spoken transcript.";
+  parts.push(modeNote);
+  if (args.existingText && args.existingText.trim()) {
+    parts.push(`EXISTING TEXT (context only — do NOT rewrite it):\n"""${args.existingText.trim().slice(0, 4000)}"""`);
+  }
+  parts.push(`TEXT TO FORMAT (format THIS only):\n"""${args.text.trim()}"""`);
+  return parts.join("\n\n");
+}
+
+/**
+ * formatVoxText — the one shared context-aware formatting action for every
+ * inline Vox surface (ROUND 42). Text surfaces get { formatted }; the form
+ * surface gets { fields, formatted } where fields maps form keys to the
+ * extracted values and formatted carries the cleaned narrative (for
+ * description-style fields / the raw-kept transcript). One shot, no storage
+ * row — the caller keeps the raw transcript client-side for revert.
+ */
+export const formatVoxText = action({
+  args: {
+    surface: v.string(),
+    mode: v.optional(v.string()),
+    text: v.string(),
+    existingText: v.optional(v.string()),
+    entityContext: v.optional(
+      v.array(v.object({ key: v.string(), value: v.string() }))
+    ),
+    formFields: v.optional(
+      v.array(
+        v.object({
+          key: v.string(),
+          label: v.optional(v.string()),
+          type: v.optional(v.string()),
+          currentValue: v.optional(v.string()),
+        })
+      )
+    ),
+    callerApiKey: v.optional(v.string()),
+    sessionToken: v.optional(v.string()),
+    userEmail: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<{
+    formatted: string;
+    fields: Record<string, string>;
+  }> => {
+    const auth = await requireFirmUser(ctx, args.userEmail, args.sessionToken);
+    const allowed = await ctx.runMutation(
+      internal.securityHelpers.consumeRateLimit,
+      { key: `voice_formatvox:${auth.userId}`, maxRequests: 60 }
+    );
+    if (!allowed) throw new Error("Rate limit exceeded. Please wait a moment and try again.");
+
+    const surface = VOX_SURFACES.find((s) => s === args.surface);
+    if (!surface) throw new ConvexError(`Unknown Vox surface: ${args.surface}`);
+    const mode = args.mode === "append" || args.mode === "reformat" ? args.mode : "dictate";
+
+    const text = (args.text || "").trim().slice(0, 20_000);
+    if (!text) throw new ConvexError("Dictate or type the text first, then format it.");
+
+    const gemini = await resolveGeminiKey(ctx, auth.user, args.callerApiKey);
+    if (!gemini) throw new ConvexError("AI is not configured yet — the platform AI key is being set up. Please try again shortly.");
+
+    // Grounding for relative-date resolution (calendar/event/form surfaces):
+    // the firm's Lagos timezone, so "next Thursday" means what the lawyer
+    // sees on their own calendar wall.
+    const now = lagosNow(Date.now());
+    const entityContext = (args.entityContext || [])
+      .map((c) => ({ key: String(c.key).slice(0, 60), value: String(c.value).slice(0, 300) }))
+      .filter((c) => c.key && c.value);
+    const withToday =
+      surface === "calendar" || surface === "event" || surface === "form"
+        ? [
+            {
+              key: "TODAY",
+              value: `${now.weekday} ${now.dateISO} ${now.time} (Lagos, UTC+01:00)`,
+            },
+            ...entityContext,
+          ]
+        : entityContext;
+
+    const system = VOX_SURFACE_PROMPTS[surface] || VOX_SURFACE_PROMPTS.message;
+    const formFields = (args.formFields || []).slice(0, 24).map((f) => ({
+      key: String(f.key).slice(0, 60),
+      label: f.label ? String(f.label).slice(0, 80) : undefined,
+      type: f.type ? String(f.type).slice(0, 30) : undefined,
+      currentValue: f.currentValue != null ? String(f.currentValue).slice(0, 300) : undefined,
+    }));
+
+    const user = buildVoxUserPrompt({
+      surface,
+      mode,
+      text,
+      existingText: args.existingText,
+      entityContext: withToday,
+      formFields,
+    });
+
+    const out = await geminiText({ apiKey: gemini.key, system, user, maxTokens: 3072 });
+
+    // Form surface: STRICT JSON field mapping; anything unparseable falls
+    // back to the cleaned narrative so the words are never lost.
+    if (surface === "form") {
+      const parsed = parseModelJson<Record<string, unknown>>(out);
+      const fields: Record<string, string> = {};
+      const allowedKeys = new Set(formFields.map((f) => f.key));
+      if (parsed && typeof parsed === "object") {
+        for (const [k, rawVal] of Object.entries(parsed)) {
+          if (!allowedKeys.has(k)) continue;
+          const value = String(rawVal ?? "").trim();
+          if (value && value !== "EMPTY") fields[k] = value.slice(0, 4000);
+        }
+      }
+      const narrativeKey =
+        formFields.find((f) => f.key === "description" || f.key === "notes" || f.key === "body")?.key || null;
+      // The narrative field keeps the cleaned dictation when the model did
+      // not supply it explicitly (F.5) — never both dropped and duplicated.
+      if (narrativeKey && !fields[narrativeKey]) {
+        const asText = out
+          .trim()
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/```\s*$/, "")
+          .trim();
+        // Only when the raw model output is plain prose (not JSON at all).
+        if (!parsed && asText && asText !== text) fields[narrativeKey] = asText.slice(0, 4000);
+      }
+      return { formatted: fields[narrativeKey || ""] || text, fields };
+    }
+
+    const formatted = out.trim();
+    // The model returning nothing is not a reason to eat the lawyer's words.
+    return { formatted: formatted || text, fields: {} };
+  },
+});

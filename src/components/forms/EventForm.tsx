@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { CalendarEvent, Matter, CustomEventType, EventTypeString, View, User, CourtType, EventStatus, AppMode } from '../../types';
 import { SettingsIcon, CalendarIcon, ClockIcon, MapPinIcon, OfficeBuildingIcon, PlusIcon, XIcon, SaveIcon, UserCircleIcon, BellIcon, RepeatIcon, GavelIconLarge, InfoIcon, UserIcon } from '../../constants';
 import { inputModern } from '../../utils/formStyles';
@@ -7,6 +7,8 @@ import { useCoreState } from '../../contexts/CoreContext';
 import { useUI } from '../../contexts/UIContext';
 import { UserAssignment } from './UserAssignment';
 import { useProduct } from '../../contexts/ProductContext';
+import { useStreamingVox } from '../../hooks/useStreamingVox';
+import { VoxTrigger } from '../vox/VoxTrigger';
 
 const commonInputClass = inputModern;
 
@@ -85,6 +87,82 @@ export const EventForm: React.FC<EventFormProps> = ({ matters, users, appMode, e
     const [judicialDivision, setJudicialDivision] = useState('');
 
     const isEditing = !!eventToEdit;
+
+    // ── ALOA VOX (ROUND 42 — context-aware dictation into the event/diary
+    //    form): dictate "mention before Justice Okafor on Thursday 10am in
+    //    the Ikeja property matter, Ade and I attending" — the words stream
+    //    into the Description live, and on Stop the calendar-aware pass
+    //    resolves the date/time, classifies the category and extracts the
+    //    fields. NO-CLOBBER: extracted values land only in fields the user
+    //    has not touched; nothing saves without their review.
+    const descriptionRef = useRef(description);
+    useEffect(() => { descriptionRef.current = description; }, [description]);
+    // Whether the user has edited the date themselves — a default-initialized
+    // date is NOT user-filled, so an extracted date may still land in it.
+    const dateTouchedRef = useRef(false);
+    const fromCalendar = initialContext?.openedFrom === 'calendar';
+    const activeCalendarDate = initialContext?.date instanceof Date
+        ? toDatetimeLocalString(initialContext.date).slice(0, 10)
+        : typeof initialContext?.date === 'string'
+            ? String(initialContext.date).slice(0, 10)
+            : '';
+    const voxSurface = fromCalendar ? 'calendar' : 'event';
+    const matterForVox = matters.find(m => m.id === matterId);
+    const applyVoxFields = (fields: Record<string, string>) => {
+        if (fields.title && !title.trim()) setTitle(fields.title.slice(0, 160));
+        const spokenDate = (fields.date || fields.start || '').trim();
+        if (spokenDate && !dateTouchedRef.current && !isEditing) {
+            // Backend F.3: "YYYY-MM-DD" or "YYYY-MM-DD HH:mm" (24h).
+            const m = spokenDate.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+            if (m) {
+                const hh = m[4] ? parseInt(m[4], 10) : date.getHours();
+                const mm = m[5] ? parseInt(m[5], 10) : date.getMinutes();
+                const parsed = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), hh, mm, 0, 0);
+                if (!isNaN(parsed.getTime())) {
+                    setDate(parsed);
+                    const newEnd = new Date(parsed.getTime() + 60 * 60 * 1000);
+                    setEndDate(prev => (prev <= parsed ? newEnd : prev));
+                }
+            }
+        }
+        const spokenCourt = (fields.court || fields.location || '').trim().toLowerCase();
+        if (spokenCourt && !court && !isEditing) {
+            const matched = Object.values(CourtType).find(ct =>
+                ct.toLowerCase() === spokenCourt || ct.toLowerCase().includes(spokenCourt)
+            );
+            if (matched) setCourt(matched);
+        }
+        const spokenAttendees = (fields.attendees || '').trim();
+        if (spokenAttendees) {
+            const spokenNames = spokenAttendees.split(/,|\band\b/i).map(x => x.trim().toLowerCase()).filter(Boolean);
+            for (const spoken of spokenNames) {
+                const spokenFirst = spoken.split(/\s+/)[0];
+                const match = users.find(u => {
+                    const name = (u.name || '').toLowerCase();
+                    return name === spoken || name.split(/\s+/)[0] === spokenFirst;
+                });
+                if (match) setAssignedUsers(prev => new Set(prev).add(match.id));
+            }
+        }
+    };
+    const eventVox = useStreamingVox({
+        surface: voxSurface,
+        entityContext: [
+            { key: 'Matter', value: matterForVox?.title || '(none selected)' },
+            ...(fromCalendar ? [{ key: 'ACTIVE DATE', value: activeCalendarDate || '(none)' }] : []),
+        ],
+        formFields: [
+            { key: 'title', label: 'Event title', type: 'text', currentValue: title },
+            { key: 'description', label: 'Description / notes', type: 'longtext', currentValue: description },
+            { key: 'date', label: 'Event date & time', type: 'datetime', currentValue: dateTouchedRef.current ? toDatetimeLocalString(date) : '' },
+            { key: 'court', label: 'Court / location', type: 'text', currentValue: court || '' },
+            { key: 'attendees', label: 'Attendees', type: 'text', currentValue: '' },
+        ],
+        getText: () => descriptionRef.current,
+        onText: (text) => setDescription(text),
+        onFields: applyVoxFields,
+        onError: (message, opts) => addToast(message, opts),
+    });
     const isCourtEventType = type === 'Court Hearing' || type === 'Mention';
 
     useEffect(() => {
@@ -174,6 +252,7 @@ export const EventForm: React.FC<EventFormProps> = ({ matters, users, appMode, e
     const handleStartDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const val = e.target.value;
         if (!val) return;
+        dateTouchedRef.current = true;
         const newDate = new Date(val);
         if (!isNaN(newDate.getTime())) {
             setDate(newDate);
@@ -293,7 +372,12 @@ export const EventForm: React.FC<EventFormProps> = ({ matters, users, appMode, e
                     </div>
 
                     <div className="space-y-2 group">
-                        <label htmlFor="description" className={labelClass}>Description</label>
+                        <div className="flex items-center">
+                            <label htmlFor="description" className={labelClass}>Description</label>
+                            <div className="ml-auto flex items-center gap-2">
+                                <VoxTrigger vox={eventVox} ariaLabelPrefix="Event details" reformatAvailable={!!description.trim()} />
+                            </div>
+                        </div>
                         <textarea id="description" value={description} onChange={e => setDescription(e.target.value)} rows={3} className={`${commonInputClass} resize-none`} placeholder="Additional context or meeting agenda..." />
                     </div>
                 </div>

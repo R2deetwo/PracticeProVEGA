@@ -44,6 +44,8 @@ import { ListItemSkeleton } from './ui/Skeleton';
 import { useConfirm } from './ui/ConfirmDialog';
 import { Button } from './ui/Button';
 import { AutoExpandingChatInput } from './ui/AutoExpandingChatInput';
+import { useStreamingVox } from '../hooks/useStreamingVox';
+import { VoxTrigger } from './vox/VoxTrigger';
 import { InlineTicketReply } from './messaging/InlineTicketReply';
 import { ChatMessageBubble } from './ui/ChatMessageBubble';
 
@@ -347,6 +349,21 @@ const MessagesView: React.FC = () => {
     const [showCompose, setShowCompose] = useState(false);
     const [showTeamMessage, setShowTeamMessage] = useState(false);
     const [teamReplyText, setTeamReplyText] = useState('');
+    // Live mirrors for the Vox engine (read at start/stop, never a stale closure).
+    const teamReplyRef = useRef(teamReplyText);
+    useEffect(() => { teamReplyRef.current = teamReplyText; }, [teamReplyText]);
+    // ── ALOA VOX in the team composer (ROUND 42): dictate the message —
+    //    words stream into the composer live and, on Stop, the message
+    //    pass shapes them into clean natural copy for review. NEVER
+    //    auto-sends: Send stays the user's own action, and an existing
+    //    rough draft can be reformatted in place.
+    const teamVox = useStreamingVox({
+        surface: 'message',
+        entityContext: [{ key: 'Channel', value: 'Team conversation' }],
+        getText: () => teamReplyRef.current,
+        onText: (text) => setTeamReplyText(text),
+        onError: (message, opts) => addToast(message, opts),
+    });
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
     const [teamAttachments, setTeamAttachments] = useState<{ storageId: string; name: string }[]>([]);
     const teamFileInputRef = useRef<HTMLInputElement>(null);
@@ -473,6 +490,17 @@ const MessagesView: React.FC = () => {
     });
     const [inboxReply, setInboxReply] = useState('');
     const [isSendingReply, setIsSendingReply] = useState(false);
+    // ── ALOA VOX in the inbox reply composer (ROUND 42) — same streaming
+    //    contract as the team composer; nothing sends behind the user's back.
+    const inboxReplyRef = useRef(inboxReply);
+    useEffect(() => { inboxReplyRef.current = inboxReply; }, [inboxReply]);
+    const inboxVox = useStreamingVox({
+        surface: 'message',
+        entityContext: [{ key: 'Channel', value: 'Inbox reply' }],
+        getText: () => inboxReplyRef.current,
+        onText: (text) => setInboxReply(text),
+        onError: (message, opts) => addToast(message, opts),
+    });
 
     // ── TASK 15: Multi-select for bulk conversation deletion ──
     // Tracks which conversation IDs the user has checked. When non-empty,
@@ -2184,6 +2212,13 @@ const MessagesView: React.FC = () => {
                                             <AutoExpandingChatInput
                                                     value={teamReplyText}
                                                     onChange={setTeamReplyText}
+                                                    leadingSlot={
+                                                        <VoxTrigger
+                                                            vox={teamVox}
+                                                            ariaLabelPrefix="Team message"
+                                                            reformatAvailable={!!teamReplyText.trim()}
+                                                        />
+                                                    }
                                                     attachments={teamAttachments}
                                                     onRemoveAttachment={(i) => setTeamAttachments(prev => prev.filter((_, j) => j !== i))}
                                                     onAttachClick={() => teamFileInputRef.current?.click()}
@@ -2635,6 +2670,13 @@ const MessagesView: React.FC = () => {
                                                     value={inboxReply}
                                                     onChange={setInboxReply}
                                                     onSend={handleInboxReply}
+                                                    leadingSlot={
+                                                        <VoxTrigger
+                                                            vox={inboxVox}
+                                                            ariaLabelPrefix="Inbox reply"
+                                                            reformatAvailable={!!inboxReply.trim()}
+                                                        />
+                                                    }
                                                     placeholder={selectedInboundMsg._inboxType === 'conversation'
                                                         ? (activeThreadTicketId ? 'General conversation reply... (ticket reply is above)' : 'Reply in conversation...')
                                                         : selectedInboundMsg._inboxType === 'portal'

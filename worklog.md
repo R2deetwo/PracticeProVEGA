@@ -21210,3 +21210,131 @@ build-1357 / sha 43299bfc — Round 41 craft live on production.
 Also this round: poll_ci_commit.sh / poll_prod_deploys_r37.sh PAT
 extraction now tolerates creds.json's `github` being a bare PAT string
 (not a {pat} object) — the "no runs yet for 9 minutes" footgun.
+
+---
+
+## Round 42 — Context-aware Vox: one engine, seven surfaces + two-stage streaming dictation (2026-12-01)
+
+**The owner spec (two parts, same round):** (1) a context-aware Vox system so
+users dictate/use Vox INSIDE editors, dialogs, forms and page workflows — not
+only the main ALOA FAB — with surface-specific formatting across Endorsements,
+Tasks, Events, Calendar, Research, Forms/Dialogs and Messages, supporting
+both reformatting existing rough text and voice dictation; (2) an upgrade of
+Vox dictation to REAL-TIME STREAMING transcription while speaking + a Wispr
+Flow-style context-aware formatting pass on stop + a subtle live audio-activity
+indicator. All with cross-platform reliability (desktop browsers AND the
+Capacitor Android APK WebView), zero data loss on errors, and user review
+before anything saves/sends.
+
+### Backend — one action, seven surface prompts (convex/voiceCapture.ts)
+
+`formatVoxText` (rate-limit `voice_formatvox:` 60/window, 20k char cap) — the
+ONE shared intelligence layer, reached by every inline surface:
+
+- `VOX_CORE_RULES` — the Wispr-Flow transformations every surface applies:
+  disfluency strip, self-correction resolution ("adjourned to Monday — sorry,
+  Thursday" → "adjourned to Thursday"), punctuation/casing, Nigerian English
+  spellings, facts frozen exactly as spoken, NEVER invent (no names, dates,
+  amounts, courts, citations absent from the input), clean-in → clean-out.
+- `VOX_SURFACE_PROMPTS` (exported + unit-pinned): endorsement REUSES the
+  battle-tested ENDORSEMENT_FORMAT_SYSTEM_PROMPT (courtroom sequence,
+  homophone repair); task splits multiple action items into bullets, captures
+  assignee/due-date only when stated, never fabricates deadlines; event
+  structures labelled lines (Title/Date/Time/Location/Attendees/Notes) and
+  never defaults an unstated time; calendar resolves relative dates against
+  TODAY/ACTIVE DATE (Lagos tz injected server-side), classifies category
+  (court/meeting/deadline/reminder/follow-up), links matters verbatim, keeps
+  lead-time phrases as facts; research distills ONE crisp high-precision query
+  with Nigerian statutory/procedural/case-law terms preserved verbatim; form
+  returns STRICT JSON field maps honouring no-clobber (ALREADY FILLED fields
+  left alone unless restated), ISO dates, never invents times; message drafts
+  natural copy "ready for the user to review and send" — never implies sent.
+- `buildVoxUserPrompt` (exported): entity-context lines (reference-only),
+  mode notes (dictate/append/reformat), existing-text context block, form
+  FIELD LIST with ALREADY FILLED/EMPTY states.
+
+### Frontend engine — useStreamingVox (src/hooks/useStreamingVox.ts)
+
+Two seamless stages, engine-chosen at start:
+
+- STAGE A `listening` — NATIVE (Chrome/Edge/Safari): SpeechRecognition
+  (continuous, interim, en-NG) streams words live into the target field;
+  finalized chunks deduplicated STRICTLY by result index (Android/Chrome
+  overlapping re-emits never repeat words); premature `onend` (silence
+  timeout while still recording) auto-restarts up to 30×, committed text
+  surviving; restart-budget exhaustion degrades to the batch engine.
+  BATCH (Android WebView/Capacitor — no SpeechRecognition): MediaRecorder +
+  10s periodic batch transcription (WebM init-segment seam healing, the
+  useFieldDictation engine), words streaming in ~10s chunks. BOTH engines
+  keep the MediaRecorder dual-track audio for recovery; a shared
+  AnalyserNode drives `voiceEnergy` (quantized to 4-step bars so the rAF
+  loop never re-renders the host surface every frame).
+- STAGE B `formatting` — on Stop: raw transcript + VoxContext (surface,
+  mode, entityContext, formFields, existingText) → `formatVox` → polished
+  output replaces the stream IN PLACE for review; raw kept for `revert()`
+  (Raw ⇄ Polished); on failure the raw words stay in the field with
+  `retry()` armed + a clear error; `reformat()` runs Stage B over EXISTING
+  unformatted text (no recording); `cancel()` restores the pre-take field
+  exactly. APPEND mode snapshots the existing prefix and streams after it
+  with clean newline seams. Permission denial/short-audio paths never
+  mutate existing text. stampVoxUsedAt + idle heartbeat per take.
+
+### VoxTrigger + composer plumbing (src/components/vox/VoxTrigger.tsx)
+
+The ONE compact control every surface mounts (Button primitives — zero raw
+elements): idle → [mic Vox] (+ [sparkles Reformat] when the field holds
+text); listening → red pulse + tabular elapsed + 4-bar amplitude equalizer +
+engine chip (live/vox) + interim preview + Stop; formatting → spinning
+sparkle "Refining…" badge; recovery chips — Retry (after a failed pass) and
+Raw (revert). AutoExpandingChatInput gained an optional `leadingSlot` so chat
+composers host the trigger without layout hacks.
+
+### Surfaces wired (viewport/ALOA FAB untouched)
+
+- **Endorsement editor (TeamDiscussionTab):** old useFieldDictation block +
+  separate Format button REPLACED by one VoxTrigger — dictate streams live,
+  Stop refines for the endorsement surface (matter title/suit grounding), Raw
+  toggles back; reformat of typed rough text rides the same chip. Auto-format
+  on stop is inherent to Stage B now.
+- **Research (ResearchChat):** trigger in the input dock — spoken questions
+  distill to one crisp query, existing rough queries reformat in place;
+  NEVER auto-sends (Enter remains the user's trigger).
+- **Messages:** team composer + admin inbox reply (MessagesView) and
+  InlineTicketReply each host a message-surface trigger — clean copy drafts,
+  nothing sends behind the user's back.
+- **Tasks (TaskForm):** dictate into Details — form pass extracts
+  title/dueDate/assignee into EMPTY fields only (no-clobber), assignee
+  name-matched against the firm's users; description keeps the cleaned
+  narrative.
+- **Events/Calendar (EventForm):** surface 'event', or 'calendar' with ACTIVE
+  DATE context when opened from the Calendar quick-add — spoken scheduling
+  resolves relative dates, extracts title/date-time/court/attendees into
+  untouched fields (date applied only until the user edits it themselves).
+
+### Tests (new: 30)
+
+- tests/unit/voxSurfacePrompts.test.ts (19 pins): surface union, core rules
+  (disfluency/self-correction/no-invention/Nigerian spellings), per-surface
+  structure, buildVoxUserPrompt contracts (entity lines, mode notes,
+  existing-text block, FIELD LIST ALREADY FILLED/EMPTY).
+- tests/unit/streamingVox.test.ts (11 pins, jsdom): live interim+final
+  streaming; overlapping resultIndex re-emits never duplicate words;
+  premature onend auto-restart; append-prefix preservation; Stage-B replace
+  + revert toggle; failed pass keeps raw + retry succeeds; form-surface
+  field application; reformat over existing text; batch fallback drains
+  dual-track audio at stop; permission denial zero-loss; cancel restores.
+- Suite now 4422 passed + 1 skipped (was 4418/4-failing).
+
+### Test-suite repair (month-boundary flakes, 2026-12-01)
+
+The suite was RED at clean HEAD (22813a1a) before any Round-42 change — three
+pre-existing fixtures anchored to November 2026 flipped on the calendar
+rollover: roundFWave3's "this month" ledger rows used NOW−5d/NOW−4d
+timestamps (previous-month bucket on the 1st) → now mid-this-month anchored;
+unitsConsoleHealth's "fresh unit" baseline hard-coded a November lease (one
+cycle behind in December → watch) → now current-month anchored. Intent
+preserved, date-stable forever.
+
+**Gates (all green):** tsc 0/0 · eslint 0 errors/74 warnings (ratchet held,
+ui-primitives 2170 = baseline — new controls are ui/ Button primitives) ·
+vitest 4422 + 1 skipped · vite production build ✓.

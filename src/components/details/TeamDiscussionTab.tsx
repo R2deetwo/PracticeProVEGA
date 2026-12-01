@@ -1,16 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NotePage, User, ModalType, UserRole, TaskStatus, TaskPriority } from '../../types';
 import { getInitials, getUserColor } from '../../utils/colorUtils';
-import { CalendarIcon, TasksIcon, TrashIcon, PlusIcon, EditIcon, CheckIcon, XIcon, MicrophoneIcon, SparklesIcon, DocumentIcon } from '../../constants';
+import { CalendarIcon, TasksIcon, TrashIcon, PlusIcon, EditIcon, CheckIcon, XIcon, DocumentIcon } from '../../constants';
 import { useUI } from '../../contexts/UIContext';
 import { useCoreState } from '../../contexts/CoreContext';
 import { useDataActions } from '../../contexts/DataContext';
 import { useMatterState } from '../../contexts/MatterContext';
 import { sanitize } from '../../utils/sanitization';
-import { useFieldDictation } from '../../hooks/useFieldDictation';
+import { useStreamingVox } from '../../hooks/useStreamingVox';
 import { useEndorsementNotify } from '../../hooks/useEndorsementNotify';
 import { extractDatedMention, formatDatedMention, endorsementTitleFrom } from '../../utils/endorsementDateParser';
-import { formatEndorsement } from '../../services/voice/voiceCaptureService';
+import { VoxTrigger } from '../vox/VoxTrigger';
 import {
     endorsementCounselOf,
     endorsementOrderMs,
@@ -219,38 +219,18 @@ const TeamDiscussionTab: React.FC<TeamDiscussionTabProps> = ({ matterId, notes, 
     const [composerOpen, setComposerOpen] = useState(false);
     const [sittingDate, setSittingDate] = useState(todayKey());
     const [content, setContent] = useState('');
-    const [formatting, setFormatting] = useState(false);
     const { addToast } = useUI();
     const { coreState } = useCoreState();
     const { matterState } = useMatterState();
     const { addItem, handleAddTask, logActivity } = useDataActions();
     const notifyEndorsement = useEndorsementNotify();
 
-    // The composer value mirrored in a ref — formatting applies its result
-    // only when the field still holds exactly what was sent, so the
-    // lawyer's fresher keystrokes are never overwritten mid-flight.
+    // The composer value mirrored in a ref — the Stage-B formatting pass
+    // reads the live field through it, and the matter context lines below
+    // ground it so a half-heard name is never silently "corrected".
     const contentRef = useRef(content);
     useEffect(() => { contentRef.current = content; }, [content]);
-    // Double-trigger guard: auto-format-on-stop and the manual Format
-    // button share one in-flight slot.
-    const formattingRef = useRef(false);
 
-    // ── ALOA VOX in the composer (owner brief 2026-11-24: "when you say
-    //    post endorsement… we should have the ability to use Aloa Vox").
-    //    The mic dictates straight into the endorsement box — the same
-    //    Whisper→Gemini transcription engine the rest of the app uses,
-    //    appending near-live every ~10 seconds. On stop, once the final
-    //    drain settles and words actually landed, the dictated endorsement
-    //    auto-formats (the same engine as the manual Format button).
-    const dictation = useFieldDictation({
-        onAppend: (text) => {
-            setContent((prev) => (prev.trim() ? `${prev.replace(/\s+$/, '')}\n${text}` : text));
-        },
-        onError: (message, opts) => addToast(message, opts),
-        onFinish: ({ appended }) => {
-            if (appended) void runFormat();
-        },
-    });
 
     const eventTypeNames = useMemo(
         () => (coreState.eventTypes || []).map((t: any) => t.name).filter(Boolean) as string[],
@@ -263,37 +243,25 @@ const TeamDiscussionTab: React.FC<TeamDiscussionTabProps> = ({ matterId, notes, 
     const matterTitle: string | undefined = matter?.title;
     const matterSuitNumber: string | undefined = matter?.suitNumber;
 
-    // ── FORMAT THE ENDORSEMENT (owner brief 2026-11-24 + audit follow-up
-    //    2026-11-25): one shared engine for the manual Format button and the
-    //    auto-format that fires when dictation stops. Filler out, structure
-    //    in — every fact frozen exactly as dictated (the backend prompt
-    //    forbids inventing dates, coram, amounts or citations). Guards:
-    //    (a) one in-flight call at a time (no double-trigger), (b) the
-    //    result applies only when the field still holds the snapshot that
-    //    was sent — fresher user edits win.
-    const runFormat = async () => {
-        if (formattingRef.current) return;
-        const snapshot = contentRef.current;
-        if (!snapshot.trim()) return;
-        formattingRef.current = true;
-        setFormatting(true);
-        try {
-            const { formatted } = await formatEndorsement({
-                endorsementText: snapshot,
-                matterTitle,
-                matterSuitNumber,
-            });
-            if (contentRef.current === snapshot) {
-                setContent(formatted);
-                addToast('Endorsement formatted — check it before posting.', { type: 'success', duration: 5000 });
-            }
-        } catch (e: any) {
-            addToast(e?.message || 'Formatting failed — your words are unchanged.', { type: 'error' });
-        } finally {
-            formattingRef.current = false;
-            setFormatting(false);
-        }
-    };
+    // ── ALOA VOX in the composer (ROUND 42 — two-stage streaming): words
+    //    stream into the endorsement box LIVE while speaking (interim +
+    //    finalized chunks, deduplicated so words never repeat; existing
+    //    text preserved when appending), and pressing Stop runs the one
+    //    shared endorsement formatting pass — filler out, structure in,
+    //    every fact frozen exactly as dictated. The raw transcript is kept
+    //    so the Raw chip can swap back; a failed pass never eats the words.
+    const vox = useStreamingVox({
+        surface: 'endorsement',
+        entityContext: [
+            { key: 'Matter title', value: matterTitle || '(not stated)' },
+            { key: 'Suit number', value: matterSuitNumber || '(not stated)' },
+        ],
+        getText: () => contentRef.current,
+        onText: (text) => setContent(text),
+        onError: (message, opts) => addToast(message, opts),
+        onFormatted: () => addToast('Endorsement refined — check it before posting.', { type: 'success', duration: 5000 }),
+    });
+
 
     // ROUND 23 — one choke point for posting an endorsement note. The record
     // saves as the standard Nigerian file jacket: Date (the SITTING date, so a
@@ -518,43 +486,15 @@ const TeamDiscussionTab: React.FC<TeamDiscussionTabProps> = ({ matterId, notes, 
                                 className="w-40"
                                 containerClassName="!mb-0"
                             />
-                            {/* ALOA VOX mic — dictates into this box. Recording
-                                state is unmistakable (red pulse + timer). */}
-                            {dictation.supported ? (
-                                <Button
-                                    variant="bare"
-                                    size="sm"
-                                    onClick={dictation.toggle}
-                                    aria-label={dictation.isRecording ? 'Stop dictation' : 'Dictate endorsement with Aloa Vox'}
-                                    title={dictation.isRecording ? 'Stop dictation' : 'Dictate with Aloa Vox'}
-                                    aria-pressed={dictation.isRecording}
-                                    className={`flex items-center gap-1.5 rounded-lg p-2 text-xs font-semibold transition-all ${
-                                        dictation.isRecording
-                                            ? 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400'
-                                            : 'text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-white dark:hover:bg-zinc-700'
-                                    }`}
-                                >
-                                    <span className="relative flex items-center justify-center">
-                                        {dictation.isRecording && (
-                                            <span
-                                                className="absolute inset-0 rounded-full bg-red-500/20 animate-ping"
-                                                aria-hidden="true"
-                                            />
-                                        )}
-                                        <MicrophoneIcon className={`w-4 h-4 relative ${dictation.isRecording ? 'text-red-500' : ''}`} />
-                                    </span>
-                                    {dictation.isRecording ? (
-                                        <span className="tabular-nums whitespace-nowrap">
-                                            {dictation.elapsedSeconds >= 60
-                                                ? `${Math.floor(dictation.elapsedSeconds / 60)}:${String(dictation.elapsedSeconds % 60).padStart(2, '0')}`
-                                                : `${dictation.elapsedSeconds}s`}
-                                            {dictation.status === 'processing' ? ' · transcribing…' : ' · recording'}
-                                        </span>
-                                    ) : (
-                                        <span className="whitespace-nowrap">Vox</span>
-                                    )}
-                                </Button>
-                            ) : null}
+                            {/* ALOA VOX (ROUND 42) — the compact streaming trigger:
+                                Dictate (words stream in live, refined on Stop)
+                                + Reformat of the existing text + Raw/Retry
+                                recovery chips. Never crowds the footer. */}
+                            <VoxTrigger
+                                vox={vox}
+                                ariaLabelPrefix="Endorsement"
+                                reformatAvailable={!!content.trim()}
+                            />
                             <button
                                 onClick={handleCreateTask}
                                 title="Post endorsement & create the task immediately — a spoken date becomes the due date"
@@ -569,21 +509,6 @@ const TeamDiscussionTab: React.FC<TeamDiscussionTabProps> = ({ matterId, notes, 
                             >
                                 <CalendarIcon className="w-4 h-4" /> <span>+ Event</span>
                             </button>
-                            {/* FORMAT — tidy the dictated endorsement: filler out,
-                                facts kept exactly as dictated. Same engine the
-                                auto-format-on-stop uses; the in-flight guard makes
-                                double-triggering a no-op. */}
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                icon={SparklesIcon}
-                                onClick={() => void runFormat()}
-                                disabled={!content.trim() || formatting}
-                                title="Tidy the endorsement — filler out, every fact kept exactly as dictated"
-                                className="!px-2.5 whitespace-nowrap text-slate-500 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-700 rounded-lg"
-                            >
-                                {formatting ? 'Formatting…' : 'Format'}
-                            </Button>
                         </div>
 
                         <div className="flex items-center gap-2">
