@@ -85,11 +85,11 @@ export const VoxTrigger: React.FC<VoxTriggerProps> = ({
                         {formatElapsed(vox.elapsedSeconds)}
                     </span>
                     <EqualizerBars energy={vox.voiceEnergy} />
-                    <span className="text-[10px] font-bold uppercase tracking-wide text-red-500/80 dark:text-red-400/80 whitespace-nowrap">
+                    <span className="text-2xs font-bold uppercase tracking-wide text-red-500/80 dark:text-red-400/80 whitespace-nowrap">
                         {vox.engine === 'native' ? 'live' : 'vox'}
                     </span>
                     {vox.interimText && (
-                        <span className="hidden sm:inline text-[10px] text-red-400/80 dark:text-red-500/80 max-w-[120px] truncate" aria-hidden="true">
+                        <span className="hidden sm:inline text-2xs text-red-400/80 dark:text-red-500/80 max-w-[120px] truncate" aria-hidden="true">
                             {vox.interimText.slice(-40)}
                         </span>
                     )}
