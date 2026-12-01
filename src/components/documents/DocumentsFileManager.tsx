@@ -463,16 +463,20 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                             {newMenuOpen && (
                                 <>
                                     <div className={`fixed inset-0 ${Z_CLASS.panelOverlay}`} onClick={() => setNewMenuOpen(false)} />
-                                    <div className={`absolute right-0 top-full mt-1 ${Z_CLASS.panelFloat} w-56 bg-white dark:bg-zinc-800 rounded-lg shadow-xl border border-slate-200 dark:border-zinc-700 py-1.5`}>
+                                    <div className={`absolute right-0 top-full mt-1 ${Z_CLASS.panelFloat} w-56 bg-white dark:bg-zinc-800 rounded-lg shadow-xl border border-slate-200 dark:border-zinc-700 py-1.5`} role="menu" aria-label="New">
+                                        {/* Menu-row grammar (owner bug report 2026-12-02): Button's
+                                            BASE injects justify-center, so dropdown ROWS built on
+                                            <Button> must pass justify-start + text-left —
+                                            otherwise the icon+label cluster paints centered. */}
                                         <Button variant="bare" 
                                             onClick={() => { setNewMenuOpen(false); onCreateDocument({ matterId: currentMatterId }); }}
-                                            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700"
+                                            className="w-full flex items-center justify-start text-left gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700"
                                         >
                                             <EditIcon className="w-4 h-4 text-primary-500" /> Create Document
                                         </Button>
                                         <Button variant="bare" 
                                             onClick={() => { setNewMenuOpen(false); triggerUpload(); }}
-                                            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700"
+                                            className="w-full flex items-center justify-start text-left gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700"
                                         >
                                             <UploadIcon className="w-4 h-4 text-blue-500" /> Upload File
                                         </Button>
@@ -487,7 +491,7 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                                                 setFolderRenameTarget(null);
                                                 setNewFolderOpen(true);
                                             }}
-                                            className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm font-semibold ${canCreateFolder ? 'text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700' : 'text-slate-300 dark:text-zinc-600 cursor-not-allowed'}`}
+                                            className={`w-full flex items-center justify-start text-left gap-3 px-4 py-2.5 text-sm font-semibold ${canCreateFolder ? 'text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700' : 'text-slate-300 dark:text-zinc-600 cursor-not-allowed'}`}
                                         >
                                             <LargeFolderIcon className="w-4 h-4 text-amber-500" /> Create Folder
                                         </Button>

@@ -21445,3 +21445,59 @@ Convex backend + Vercel frontend both green. LIVE-VERIFIED
 https://practice-pro-vega.vercel.app/version.json: healthy, v1.0.946 /
 build-1362 / sha 46fe70d8 — viewport-safe tooltip standard + Immersive
 Mode naming/close placement live on production.
+
+## Round 44 — Dropdown/menu row contents left-aligned (owner bug: "contents of this dropdown are not left aligned") (2026-12-02)
+
+**The owner report:** "why are contents of this dropdown not left aligned? …
+it is not typical to do it center aligned. sort it out." Combined with "push
+all our recent changes to production — there are many things I have
+requested that I have not seen yet."
+
+**Root cause — one class of defect, three sites.** The shared `Button`
+primitive's BASE class injects `justify-center` (correct for action
+buttons). But any dropdown/menu ROW built on `<Button>` that does not
+explicitly pass `justify-start` inherits the centered content — the
+icon+label cluster paints in the middle of the row. An audit of every
+`absolute`-positioned menu panel, `role="menu"`/`role="listbox"` block and
+sheet-row in `src/` found exactly three offenders (every other menu in the
+codebase — MatterDetailView's ⋯ menu, UnitRow's status listbox,
+TaskList/DoubleStack status dropdowns, PriorityPopover, InlineMatterReview,
+the marketing shells' Products menus, MessageThread's context menu —
+already carried the left-alignment grammar):
+
+1. **Session Capture → Export dropdown** (`SessionCaptureView.tsx`):
+   "Markdown (.md) / Word (.docx) / Copy everything" rendered with NO
+   className at all — fully centered in the w-44 panel. THE dropdown the
+   owner saw (the session list header is exactly the Vox-reviewing surface).
+2. **Documents → New dropdown** (`DocumentsFileManager.tsx`): "Create
+   Document / Upload File / Create Folder" — `w-full flex items-center
+   gap-3` with no justify override → centered cluster in the w-56 panel.
+3. **SheetAction rows** (`fileManagerParts.tsx`): the mobile bottom-sheet
+   rows in DocMenuSheet/FolderMenuSheet (Open / Document Details / Edit in
+   DraftPro / Move to… / Link to Matter / Download / Delete) — the
+   icon+label group centered on every row.
+
+**Fix — the codebase's established menu-row grammar applied uniformly:**
+`justify-start` (+ `text-left` on the two text-only menus) passed to each
+row Button. Tailwind's lexicographic emission order makes the override win
+(`justify-start` sorts after `justify-center`; documented in
+Button.tsx's CONFLICT RESOLUTION note, and each site now carries a comment
+pinning the rule). The Export and New panels also gained `role="menu"` +
+aria-labels. Zero layout-side effects: padding, typography, icons,
+colours, hover states and the flex-col stretch behaviour are untouched —
+only the content axis moves to the left edge.
+
+**Verification of the owner's other complaint (Vox visibility):** the
+context-aware Vox system (Round 42) IS live on production — verified in
+code that VoxTrigger mounts on all six surfaces (endorsement editor,
+Research dock, team composer + admin inbox reply, InlineTicketReply,
+TaskForm Details, EventForm/calendar quick-add) and live version.json at
+46fe70d8 ships it (v1.0.944+). The owner's report predates that deploy /
+their installed APK — updating to the current APK (or a hard refresh on
+web) surfaces the Vox controls everywhere they were requested. The
+Review/Close Matter buttons (Round 36 fix) re-verified painting via the
+iconOnly-renders-children path.
+
+**Gates (all green):** tsc 0/0 · eslint 0 errors/77 warnings (ratchet
+held) · ui-primitives 2169 = baseline (no raw elements added) · vitest
+4432 passed + 1 skipped.

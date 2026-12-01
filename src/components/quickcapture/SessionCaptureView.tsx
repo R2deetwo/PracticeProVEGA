@@ -516,14 +516,20 @@ export const SessionCaptureView: React.FC<{ onExit: () => void }> = ({ onExit })
                 <ChevronDownIcon className="w-3.5 h-3.5 opacity-60" aria-hidden="true" />
               </Button>
               {exportOpen ? (
-                <div className="absolute right-0 top-full mt-1.5 w-44 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg shadow-slate-900/10 flex flex-col p-1">
-                  <Button variant="ghost" size="sm" onClick={() => void handleExport("md")}>
+                <div className="absolute right-0 top-full mt-1.5 w-44 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg shadow-slate-900/10 flex flex-col p-1" role="menu" aria-label="Export session">
+                  {/* Menu-row grammar (owner bug report 2026-12-02, "contents of
+                      this dropdown are not left aligned"): Button's BASE injects
+                      justify-center, so every dropdown ROW built on <Button> MUST
+                      pass justify-start (+ text-left) or its contents paint
+                      centered. Lexicographic order makes the override win
+                      (justify-start sorts after justify-center). */}
+                  <Button variant="ghost" size="sm" className="w-full justify-start text-left" onClick={() => void handleExport("md")}>
                     Markdown (.md)
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => void handleExport("docx")}>
+                  <Button variant="ghost" size="sm" className="w-full justify-start text-left" onClick={() => void handleExport("docx")}>
                     Word (.docx)
                   </Button>
-                  <Button variant="ghost" size="sm" icon={ClipboardIcon} onClick={() => void handleExport("copy")}>
+                  <Button variant="ghost" size="sm" className="w-full justify-start text-left" icon={ClipboardIcon} onClick={() => void handleExport("copy")}>
                     Copy everything
                   </Button>
                 </div>

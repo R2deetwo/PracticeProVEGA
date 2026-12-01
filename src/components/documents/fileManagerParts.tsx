@@ -678,7 +678,10 @@ const SheetShell: React.FC<{ children: React.ReactNode; onClose: () => void }> =
 );
 
 const SheetAction: React.FC<{ icon: React.ReactNode; iconBg: string; label: string; sub?: string; danger?: boolean; onClick: () => void }> = ({ icon, iconBg, label, sub, danger, onClick }) => (
-    <Button variant="bare"  onClick={onClick} className={`w-full flex items-center gap-3 px-5 py-3 transition-colors ${danger ? 'hover:bg-red-50 dark:hover:bg-red-900/20' : 'hover:bg-slate-50 dark:hover:bg-zinc-800'}`}>
+    // Menu-row grammar (owner bug report 2026-12-02): Button's BASE injects
+    // justify-center, so sheet/menu ROWS built on <Button> must pass
+    // justify-start — otherwise the icon+label cluster paints centered.
+    <Button variant="bare"  onClick={onClick} className={`w-full flex items-center justify-start gap-3 px-5 py-3 transition-colors ${danger ? 'hover:bg-red-50 dark:hover:bg-red-900/20' : 'hover:bg-slate-50 dark:hover:bg-zinc-800'}`}>
         <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${iconBg}`}>{icon}</div>
         <div className="text-left min-w-0">
             <span className={`block text-sm font-semibold truncate ${danger ? 'text-red-600 dark:text-red-400' : 'text-slate-700 dark:text-zinc-200'}`}>{label}</span>
