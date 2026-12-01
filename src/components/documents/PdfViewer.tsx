@@ -503,21 +503,11 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
                         : 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700'
                 }`}
             >
-                {/* Left: file info + close */}
+                {/* Left: file info ONLY — no close button here anymore
+                    (2026-12-01 immersive-bar cleanup): the × lives in the
+                    right toolbar beside Print, matching its styling. Left
+                    side = file type badge + document name, nothing else. */}
                 <div className="flex items-center gap-2 min-w-0 flex-1">
-                    {isFullScreen && onClose && (
-                        <button
-                            onClick={onClose}
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                                isDark
-                                    ? 'text-zinc-300 hover:bg-zinc-800'
-                                    : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-700'
-                            }`}
-                            aria-label="Close"
-                        >
-                            <X className="w-4 h-4" />
-                        </button>
-                    )}
                     <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-red-50 dark:bg-red-900/20 flex items-center justify-center">
                         <svg className="w-4 h-4 text-red-600" fill="currentColor" viewBox="0 0 24 24">
                             <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm-1 7V3.5L18.5 9H13z" />
@@ -662,6 +652,19 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
                     >
                         <Printer className="w-4 h-4" />
                     </button>
+
+                    {/* Exit Immersive Mode — the ONE close affordance, beside
+                        Print, exact toolbar-button styling (2026-12-01). */}
+                    {isFullScreen && onClose && (
+                        <button
+                            onClick={onClose}
+                            className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-600 transition-colors flex items-center justify-center"
+                            title="Exit Immersive Mode (Esc)"
+                            aria-label="Exit Immersive Mode"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+                    )}
 
                     {/* Download */}
                     {onDownload && (

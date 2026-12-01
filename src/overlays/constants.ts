@@ -123,6 +123,12 @@ const MODAL = {
   modalStack: 4600,
   /** Document preview — top of the modal ladder. */
   modalPeak: 5000,
+  /** Hover tooltip (the ONE shared viewport-safe Tooltip) — must sit
+   *  ABOVE every product overlay it can be hovered over (document
+   *  preview is the top of the modal ladder), yet below system chrome
+   *  (toasts, print preview, banners). 2026-12-01 tooltip anti-clipping
+   *  standard: portal-rendered, measured, viewport-clamped. */
+  tooltip: 5100,
 } as const;
 
 // ── System chrome — global surfaces above all product UI ───────────────
@@ -218,6 +224,7 @@ export const Z_CLASS = {
   drawer: 'z-[4501]',
   modalStack: 'z-[4600]',
   modalPeak: 'z-[5000]',
+  tooltip: 'z-[5100]',
   // SYSTEM
   printVeil: 'z-[9000]',
   print: 'z-[9001]',

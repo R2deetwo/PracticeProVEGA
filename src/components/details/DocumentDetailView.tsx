@@ -607,14 +607,15 @@ const DocumentDetailViewContent: React.FC = () => {
                             />
                         </Tooltip>
                         {(document.content || document.file) && (
-                            <Tooltip text="Open in immersive full-screen reader">
+                            <Tooltip text="Immersive Mode">
                                 <Button
                                     variant="dark"
                                     size="sm"
                                     type="button"
                                     iconOnly
                                     icon={ArrowsExpandIcon}
-                                    aria-label="Full screen preview"
+                                    aria-label="Open Immersive Mode"
+                                    title="Immersive Mode"
                                     onClick={() => {
                                         setActiveTab('details');
                                         setShowFullScreenPreview(true);
@@ -659,14 +660,15 @@ const DocumentDetailViewContent: React.FC = () => {
                                 <button onClick={() => openModal('editDocument', document.id)} className="p-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 transition-colors"><EditIcon className="w-5 h-5" /></button>
                             </Tooltip>
                             {(document.content || document.file) && (
-                                <Tooltip text="Open in immersive full-screen reader">
+                                <Tooltip text="Immersive Mode">
                                     <button
                                         onClick={() => {
                                             setActiveTab('details');
                                             setShowFullScreenPreview(true);
                                         }}
                                         className="p-2.5 rounded-lg bg-slate-900 dark:bg-zinc-900 hover:bg-slate-700 dark:hover:bg-zinc-700 text-white transition-colors flex items-center justify-center"
-                                        aria-label="Full screen preview"
+                                        aria-label="Open Immersive Mode"
+                                        title="Immersive Mode"
                                     >
                                         <ArrowsExpandIcon className="w-5 h-5" />
                                     </button>

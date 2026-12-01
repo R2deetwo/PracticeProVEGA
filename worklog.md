@@ -21355,3 +21355,84 @@ before this round's first change — two November-anchored fixtures flipped on
 the 2026-12-01 calendar rollover (roundFWave3 revenue month bucketing,
 unitsConsoleHealth fresh-unit baseline); both are now month-anchored to the
 current calendar, intent preserved.
+
+---
+
+## Round 43 — Viewport-safe tooltip standard + Immersive Mode naming/close placement (2026-12-01)
+
+**The owner report (image_8ad733/8ad74c/8ad74f + "asked 3 times"):** the
+Immersive tooltip clipped off the right viewport edge, carried the long
+"Open in immersive full-screen reader" label, and the immersive viewer's
+bar had a × beside the title on the left PLUS a floating × overlapping the
+Print cluster. The instruction: fix the naming/clipping/close placement AND
+eliminate tooltip clipping app-wide with ONE reusable viewport-safe
+standard, so this stops recurring one screen at a time.
+
+### 1. The shared Tooltip IS the app standard — made genuinely viewport-safe
+
+29 files already import `src/components/Tooltip.tsx`, so fixing the ONE
+primitive fixes every surface (no per-screen whack-a-mole):
+
+- **Measured collision-aware placement:** the rendered popover is measured
+  after mount (before paint — the user never sees the estimate) and clamped
+  on ALL FOUR sides with a 12px collision padding; prefers above, flips
+  below when there is no room, and the flip-below case is clamped to the
+  bottom edge too. Re-clamps on window resize/scroll while visible.
+  Previously the box was placed from a `text.length * 7` estimate with
+  center-anchored transform — right-edge controls (top bar, right action
+  bars, drawers, mobile/APK viewports) could push it past the edge.
+- **Portal:** was already portal-rendered to document.body — no ancestor
+  `overflow-hidden`/`overflow-x-auto` container can ever clip it (kept).
+- **Copy standard:** `max-w-[min(280px,calc(100vw-24px))]` +
+  `whitespace-normal break-words` — short labels render as one line exactly
+  as before; long copy wraps inside the safe box instead of forcing an
+  awkward single line off-screen.
+- **Z-tier:** moved from a raw `z-50` to a named ladder tier
+  `tooltip: 5100` (above the document-preview overlay at the top of the
+  modal ladder, below system chrome) so tooltips hovered inside modals
+  stay visible.
+
+### 2. Immersive Mode naming (the expand control)
+
+Both DocumentDetailView entries (mobile header + desktop toolbar) and the
+HtmlPagePreview expand toggle: tooltip/title/aria-label →
+"Immersive Mode" / "Open Immersive Mode" — "Open in immersive
+full-screen reader" and "Full screen preview" are gone.
+
+### 3. Immersive bar close placement (both viewers)
+
+- LEFT side of the immersive bar now shows ONLY the file-type badge +
+  document name — the × that sat beside the title is removed (PdfViewer +
+  HtmlPagePreview).
+- The floating 40px × circle in DocumentPreviewModal (top-3 right-3,
+  overlapping the Print cluster per image_8ad74f) is REMOVED.
+- ONE clean × sits BESIDE the Print button in the right toolbar, exact
+  toolbar styling (w-7 h-7 rounded-lg slate-100/zinc-700 pill), labeled
+  "Exit Immersive Mode" / title "Exit Immersive Mode (Esc)" — Esc still
+  exits from anywhere in the overlay.
+
+### 4. High-impact sweep (not a rewrite)
+
+The two custom absolute-positioned chart hovers that could clip past their
+card edges migrated to the shared primitive: AnalyticsView's admin
+activity-growth columns and FinancialReports' revenue-velocity bars
+(both portal+clamped now). Remaining `group-hover` usages audited — they
+are action-button reveals, not tooltips; native `title` attributes
+(browser-managed, self-clamping) untouched.
+
+### Tests
+
+- tests/unit/viewportSafeTooltip.test.ts (8 pins, jsdom): portal-to-body,
+  width/wrap/z-tier class contract, hover-only (focus never pins it), and
+  the four clamping laws via mocked measurements (right-edge clamp, left
+  clamp, flip-below, bottom clamp).
+- documentPreviewFullscreen.test.ts +3 pins: "Immersive Mode" naming
+  everywhere; left side = badge+name only with the single × beside Print
+  in toolbar styling; the floating overlapping close gone while Esc
+  still exits.
+- Suite: 4432 passed + 1 skipped (was 4422).
+
+**Gates (all green):** tsc 0/0 · eslint 0 errors/77 warnings · design-token
+gate clean (textPx stayed 72 — no arbitrary sizes added) · ui-primitives
+ratchet IMPROVED 2170 → 2169 (the removed floating close was one raw
+<button>; baseline re-locked) · vitest 4432 + 1 skipped · build ✓.

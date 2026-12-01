@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
 import PdfViewer from './PdfViewer';
 import HtmlPagePreview from './HtmlPagePreview';
 
@@ -51,16 +50,12 @@ const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
             aria-modal="true"
             aria-label={title}
         >
-            {/* Close affordance in the top-right corner for mouse users */}
-            <button
-                onClick={onClose}
-                className="absolute top-3 right-3 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
-                aria-label="Close preview"
-                title="Close (Esc)"
-            >
-                <X className="w-5 h-5" />
-            </button>
-
+            {/* NOTE (2026-12-01 immersive-bar cleanup): no floating close
+                button here anymore — it sat on top of the viewer toolbar
+                and overlapped the Print cluster (owner image_8ad74f). The
+                ONE × exit now lives INSIDE the viewer's right toolbar,
+                beside Print, matching the toolbar button styling exactly;
+                Esc still exits from anywhere in the overlay. */}
             <div
                 ref={containerRef}
                 tabIndex={-1}

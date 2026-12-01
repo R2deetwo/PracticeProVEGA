@@ -561,22 +561,11 @@ const HtmlPagePreview: React.FC<HtmlPagePreviewProps> = ({
                         : 'bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700'
                 }`}
             >
-                {/* Left: file info + close — full row on phones so the title
-                    can never be crushed to one character per line. */}
+                {/* Left: file info ONLY — no close button here anymore
+                    (2026-12-01 immersive-bar cleanup): the × lives in the
+                    right toolbar beside Print. Full row on phones so the
+                    title can never be crushed to one character per line. */}
                 <div className="flex items-center gap-2 min-w-0 basis-full sm:basis-auto sm:flex-1">
-                    {isFullScreen && onRequestClose && (
-                        <button
-                            onClick={onRequestClose}
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                                isDark
-                                    ? 'text-zinc-300 hover:bg-zinc-800'
-                                    : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-700'
-                            }`}
-                            aria-label="Close"
-                        >
-                            <X className="w-4 h-4" />
-                        </button>
-                    )}
                     <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center">
                         <svg className="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
@@ -717,6 +706,19 @@ const HtmlPagePreview: React.FC<HtmlPagePreviewProps> = ({
                         <Printer className="w-4 h-4" />
                     </button>
 
+                    {/* Exit Immersive Mode — the ONE close affordance, beside
+                        Print, exact toolbar-button styling (2026-12-01). */}
+                    {isFullScreen && onRequestClose && (
+                        <button
+                            onClick={onRequestClose}
+                            className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-600 transition-colors flex items-center justify-center"
+                            title="Exit Immersive Mode (Esc)"
+                            aria-label="Exit Immersive Mode"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+                    )}
+
                     {/* Download as HTML */}
                     <button
                         onClick={handleDownloadHtml}
@@ -726,12 +728,13 @@ const HtmlPagePreview: React.FC<HtmlPagePreviewProps> = ({
                         <Download className="w-4 h-4" />
                     </button>
 
-                    {/* Full-screen toggle (only when not already full-screen) */}
+                    {/* Immersive Mode toggle (only when not already immersive) */}
                     {!isFullScreen && onRequestFullScreen && (
                         <button
                             onClick={onRequestFullScreen}
                             className="w-7 h-7 rounded-lg bg-slate-800 text-white hover:bg-slate-700 transition-colors flex items-center justify-center"
-                            title="Open in full screen"
+                            title="Immersive Mode"
+                            aria-label="Open Immersive Mode"
                         >
                             <Maximize2 className="w-4 h-4" />
                         </button>
