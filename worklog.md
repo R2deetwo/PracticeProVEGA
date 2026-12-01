@@ -21338,3 +21338,20 @@ preserved, date-stable forever.
 **Gates (all green):** tsc 0/0 · eslint 0 errors/74 warnings (ratchet held,
 ui-primitives 2170 = baseline — new controls are ui/ Button primitives) ·
 vitest 4422 + 1 skipped · vite production build ✓.
+
+**Round 42 close-out (ship record):** round commit f9351d36 + CI fix dcd22b91
+(the first push tripped the P4 design-token gate in CI — two arbitrary
+`text-[10px]` micro-labels in VoxTrigger, invisible to the local lint
+ratchet because the token gate is its own CI step; replaced with the
+compiled `text-2xs` 10px scale step, gate back to 72/72). CI on dcd22b91:
+Tests / E2E smoke / CodeQL / Build Android APK / Deploy to Staging ALL
+GREEN. APK bot auto-released build-1360 (v1.0.944, carrying the full round)
+and build-1361 (v1.0.945) on top. Production deploys dispatched pinned to
+dcd22b91 — Convex backend + Vercel frontend both green. LIVE-VERIFIED
+https://practice-pro-vega.vercel.app/version.json: healthy, v1.0.944 /
+build-1360 / sha dcd22b91 — Round 42 context-aware Vox live on production.
+Suite repair note: the full vitest suite was RED at clean HEAD 22813a1a
+before this round's first change — two November-anchored fixtures flipped on
+the 2026-12-01 calendar rollover (roundFWave3 revenue month bucketing,
+unitsConsoleHealth fresh-unit baseline); both are now month-anchored to the
+current calendar, intent preserved.
