@@ -147,11 +147,18 @@ function readWhisperPref(): boolean {
     return false;
   }
 }
+/** ROUND 45: exported so AloaPanel's top-row ⚙ settings menu (the ONE
+ *  settings home now that the embedded pane's compact header is removed)
+ *  can read/write the SAME local preference — one source of truth on
+ *  device. */
+export { readWhisperPref };
 function writeWhisperPref(on: boolean): void {
   try {
     localStorage.setItem(WHISPER_PREF_KEY, on ? "1" : "0");
   } catch { /* private mode etc. */ }
 }
+/** ROUND 45: same export rationale as readWhisperPref. */
+export { writeWhisperPref };
 
 /** CONVERSATION MODE persistence (owner spec 2026-11-20) — local
  *  preference, same pattern as Quiet Mode. OFF by default: solo
@@ -208,6 +215,17 @@ export interface QuickCaptureViewProps {
    *  this to stop a live recording while KEEPING it — Vox flushes its audio
    *  segments to the on-device queue, so the take survives the close. */
   registerStopAndKeep?: (fn: (() => Promise<unknown> | void) | null) => void;
+  /** ROUND 45 (owner directive 2026-12-02): the panel's top-row ⚙ settings
+   *  menu owns Quiet Mode now — the embedded pane's compact header (the
+   *  "second header" carrying the pulsating Vox box + the old ⚙) is
+   *  REMOVED. When the panel toggles Quiet Mode it pushes the state down
+   *  through this prop so the capture hook picks it up on the next take.
+   *  The standalone surface keeps its own local toggle. */
+  whisperModeOverride?: boolean;
+  /** ROUND 45: registers how the panel's ⚙ "Voice tips" item opens the
+   *  in-pane tips guide (pane-local state, exposed imperatively — the same
+   *  pattern as registerStopAndKeep). */
+  registerOpenTips?: (fn: (() => void) | null) => void;
 }
 
 export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
@@ -216,6 +234,8 @@ export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
   onExitEmbedded,
   onCaptureBusyChange,
   registerStopAndKeep,
+  whisperModeOverride,
+  registerOpenTips,
 }) => {
   const { navigateTo, addToast, setMobileSearchOpen, currentHistoryEntry } = useUI();
   const { currentUser } = useAuth();
@@ -289,6 +309,9 @@ export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
    *  profile): persisted local preference, threaded into the capture hook
    *  so the next recording uses quiet-speech constraints. */
   const [whisperMode, setWhisperMode] = useState(readWhisperPref);
+  // ROUND 45: inside the ALOA panel the PANEL owns Quiet Mode (top-row ⚙
+  //  menu); the pane's local state only serves the standalone surface.
+  const effectiveWhisperMode = whisperModeOverride ?? whisperMode;
   /** CONVERSATION MODE (owner spec 2026-11-20): multi-speaker capture —
    *  consultations, witness conferences, settlement meetings, court
    *  hearings. Toggle sits above the mic; the NEXT recording round picks
@@ -408,7 +431,7 @@ export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
 
   const qc = useQuickCapture({
     eventTypeNames,
-    whisper: whisperMode,
+    whisper: effectiveWhisperMode,
     conversation: conversationMode,
     onReadyToast: () => {
       addToast("Voice note ready — tap to review it.", { type: "success" });
@@ -439,6 +462,15 @@ export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
   useEffect(() => {
     registerStopAndKeep?.(qc.phase === "recording" ? () => qc.stopRecording() : null);
   }, [qc.phase, qc.stopRecording, registerStopAndKeep]);
+
+  // ROUND 45: the panel's top-row ⚙ "Voice tips" item needs to open THIS
+  // pane's tips guide — registered imperatively, cleared on unmount so a
+  // stale ref can never fire after the pane is gone.
+  const openTipsPane = useCallback(() => setShowTips(true), []);
+  useEffect(() => {
+    registerOpenTips?.(openTipsPane);
+    return () => registerOpenTips?.(null);
+  }, [registerOpenTips, openTipsPane]);
 
   const toggleWhisperMode = useCallback(() => {
     setWhisperMode((prev) => {
@@ -883,6 +915,15 @@ export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
       {/* SAFE AREAS (ROUND 24 §1.3): ONE place inside the panel — AloaPanel
           owns the top/bottom insets for every pane. Standalone keeps its
           own (the full-screen shell has no panel above it). */}
+      {/* ROUND 45 (owner directive 2026-12-02 — "let's get rid of this
+          second header"): the embedded pane's compact header strip — the
+          pulsating ALOA Vox box + the ⚙ whose menu clipped inside the
+          panel — is REMOVED. The panel's ONE top row owns navigation
+          (Ask | Vox | Court), the ⚙ settings ALWAYS rest there, and the
+          stage begins directly below it. The STANDALONE full-screen
+          surface keeps its own header (back affordance + Vox box + ⚙): it
+          has no panel above it to own those. */}
+      {!embedded && (
       <header className={`bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 ${embedded ? "" : "pt-[var(--safe-top)]"}`}>
         <div className="relative flex items-center justify-between gap-2 px-4 py-2.5">
           {/* LEFT SLOT — `< ALOA` is the STANDALONE back affordance (mobile
@@ -1230,6 +1271,7 @@ export const QuickCaptureView: React.FC<QuickCaptureViewProps> = ({
           </div>
         </div>
       </header>
+      )}
 
       {/* VOICE TIPS (owner spec Part 3): the collapsible in-place guide —
           what you can capture, smart tricks, dictionary + snippets. */}

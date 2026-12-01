@@ -24,13 +24,18 @@ import { useConfirm } from '../ui/ConfirmDialog';
 // ROUND 24 (§1.4 close semantics): Tab is trapped inside the panel while
 // open; focus returns to the FAB on close (useFocusTrap restores it).
 import { useFocusTrap } from '../../hooks/useFocusTrap';
-import { AloaIcon, XMarkIcon } from '../../constants';
+import { AloaIcon, XMarkIcon, CogIcon, SparklesIcon } from '../../constants';
 import { Button } from '../ui/Button';
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui';
+import { readWhisperPref, writeWhisperPref } from '../quickcapture/QuickCaptureView';
+import { getStartupViewPreference, setStartupViewPreference } from '../../utils/startupViewPreference';
+import { useAuth } from '../../contexts/AuthContext';
 
 import { Z_CLASS } from '../../overlays/constants';
 const AloaPanel: React.FC = () => {
     const { isPanelOpen, closePanel, panelInitialMode, panelInitialMatterId } = useAloa();
-    const { dockedModalType } = useUI();
+    const { dockedModalType, navigateTo, addToast } = useUI();
+    const { currentUser } = useAuth();
     const { light } = useHapticFeedback();
     const { confirm, ConfirmDialog } = useConfirm();
 
@@ -134,6 +139,62 @@ const AloaPanel: React.FC = () => {
         setMode(value);
     }, [mode]);
 
+    // ── ROUND 45 (owner directive 2026-12-02): the ⚙ settings ALWAYS rest
+    // in the panel's ONE top row (beside Ask | Vox | Court) — the embedded
+    // Vox pane's "second header" strip (pulsating Vox box + old ⚙ whose
+    // menu clipped inside the panel) is removed, so this menu is the ONE
+    // settings home for the whole panel. Quiet Mode is pushed down to the
+    // Vox pane (the capture hook reads it); the startup preference and
+    // tips guide keep their original behaviors. ─────────────────────
+    const [settingsOpen, setSettingsOpen] = React.useState(false);
+    const settingsAnchorRef = React.useRef<HTMLDivElement>(null);
+    const [whisperMode, setWhisperMode] = React.useState(readWhisperPref);
+    const [startInQuickCapture, setStartInQuickCapture] = React.useState(
+        getStartupViewPreference(currentUser?.id) === 'capture'
+    );
+    React.useEffect(() => {
+        setStartInQuickCapture(getStartupViewPreference(currentUser?.id) === 'capture');
+    }, [currentUser?.id, isPanelOpen]);
+
+    const toggleWhisper = React.useCallback(() => {
+        light();
+        setWhisperMode((prev) => {
+            const next = !prev;
+            writeWhisperPref(next);
+            addToast(
+                next
+                    ? 'Quiet Mode on — quiet speech is captured cleanly.'
+                    : 'Quiet Mode off — standard noise filtering.',
+                { type: 'success' }
+            );
+            return next;
+        });
+    }, [addToast, light]);
+
+    const toggleStartup = React.useCallback(() => {
+        if (!currentUser?.id) {
+            addToast('Sign in to remember your launch preference.', { type: 'info' });
+            return;
+        }
+        const next = !startInQuickCapture;
+        setStartInQuickCapture(next);
+        setStartupViewPreference(currentUser.id, next ? 'capture' : 'office');
+    }, [addToast, currentUser?.id, startInQuickCapture]);
+
+    // Voice-tips opener: the Vox pane registers its in-pane guide opener
+    // imperatively (cleared on unmount) — the menu item only shows while
+    // the pane is mounted (mode === 'capture').
+    const openTipsRef = React.useRef<(() => void) | null>(null);
+    const registerOpenTips = React.useCallback((fn: (() => void) | null) => {
+        openTipsRef.current = fn;
+    }, []);
+
+    const exitToSettings = React.useCallback(() => {
+        setSettingsOpen(false);
+        closePanel();
+        navigateTo('settings');
+    }, [closePanel, navigateTo]);
+
     const disabledValues =
         mode === 'court' && courtBusy ? ['chat', 'capture']
         : mode === 'capture' && captureBusy ? ['chat', 'court']
@@ -172,42 +233,177 @@ const AloaPanel: React.FC = () => {
                     onClick={(e) => e.stopPropagation()}
                 >
                     {/* §1.1 THE one top row, owned by AloaPanel, in every
-                        mode: ALOA mark · Ask | Vox | Court · Close. The old
+                        mode: ALOA mark · Ask | Vox | Court · ⚙ · Close. The old
                         visual-only drag handle is deleted (§1.3) and the old
                         per-pane mode navigation (chat Close/mic, Vox `< ALOA`
-                        back, Court mode-level Back) lives here instead. */}
-                    <div data-layoutdbg="aloa-top-row" className="flex flex-shrink-0 items-center gap-2 border-b border-slate-200 dark:border-zinc-800 bg-white px-3 py-2 dark:bg-zinc-950">
-                        <div className="flex items-center gap-1.5 min-w-0 flex-shrink-0" aria-hidden="true">
+                        back, Court mode-level Back) lives here instead.
+
+                        ROUND 45 (owner directive 2026-12-02, TWO changes):
+                          1. DEAD CENTER: the row is now a three-column grid
+                             [1fr | auto | 1fr] — the two side columns are
+                             equal fractions, so the Ask | Vox | Court pill
+                             sits at the panel's exact horizontal center no
+                             matter how wide the ALOA mark / ⚙+Close slots
+                             are (the old flex justify-center centering sat
+                             the pill left of dead-center because the left
+                             slot was wider than the right). equalSegments
+                             makes the three segments equal-width so "Vox"
+                             itself is dead-center inside the pill.
+                          2. ⚙ SETTINGS ALWAYS REST HERE — one settings home
+                             for every mode (the embedded Vox pane's old
+                             second-header ⚙ menu clipped inside the
+                             panel's overflow-hidden and is gone). The menu
+                             is the shared Menu primitive — portal to body,
+                             measured clamping — so it can never clip. */}
+                    <div data-layoutdbg="aloa-top-row" className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] flex-shrink-0 items-center gap-2 border-b border-slate-200 dark:border-zinc-800 bg-white px-3 py-2 dark:bg-zinc-950">
+                        <div className="flex items-center gap-1.5 min-w-0 justify-self-start" aria-hidden="true">
                             <AloaIcon className="w-6 h-6 text-primary-600" />
                             <span className="text-sm font-extrabold text-slate-900 dark:text-white hidden sm:inline">ALOA</span>
                         </div>
-                        <div className="flex-1 flex justify-center min-w-0">
-                            <SegmentedToggle
-                                label="ALOA pane"
-                                options={[
-                                    { value: 'chat', label: 'Ask' },
-                                    { value: 'capture', label: 'Vox' },
-                                    { value: 'court', label: 'Court' },
-                                ]}
-                                value={mode}
-                                onChange={switchMode}
-                                disabledValues={disabledValues}
-                                disabledReason="Finish or discard the dictation first."
-                            />
+                        <SegmentedToggle
+                            label="ALOA pane"
+                            equalSegments
+                            options={[
+                                { value: 'chat', label: 'Ask' },
+                                { value: 'capture', label: 'Vox' },
+                                { value: 'court', label: 'Court' },
+                            ]}
+                            value={mode}
+                            onChange={switchMode}
+                            disabledValues={disabledValues}
+                            disabledReason="Finish or discard the dictation first."
+                        />
+                        <div className="flex items-center gap-1 min-w-0 justify-self-end">
+                            {/* ROUND 45: the ⚙ — always resting in the top row. */}
+                            <div ref={settingsAnchorRef} className="flex-shrink-0">
+                                <Button
+                                    variant="ghost"
+                                    size="md"
+                                    iconOnly
+                                    icon={CogIcon}
+                                    onClick={(e) => { e.stopPropagation(); setSettingsOpen((v) => !v); }}
+                                    aria-label="ALOA settings"
+                                    title="ALOA settings — Quiet Mode, launch preference, tips"
+                                    aria-haspopup="menu"
+                                    aria-expanded={settingsOpen}
+                                />
+                                <Menu
+                                    anchorRef={settingsAnchorRef}
+                                    open={settingsOpen}
+                                    onClose={() => setSettingsOpen(false)}
+                                    align="end"
+                                    minWidth={288}
+                                    ariaLabel="ALOA settings"
+                                >
+                                    <MenuLabel>ALOA settings</MenuLabel>
+                                    {/* Quiet Mode — quiet-speech capture profile (the
+                                        same switch-row grammar the pane's old ⚙
+                                        menu used; toggling persists and pushes
+                                        down to the Vox pane). */}
+                                    <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                                        <label
+                                            htmlFor="aloa-quiet-mode-toggle"
+                                            className="text-sm font-semibold text-slate-800 dark:text-zinc-200 leading-tight min-w-0"
+                                        >
+                                            Quiet Mode
+                                            <span className="block text-2xs font-normal text-slate-400 dark:text-zinc-500 mt-0.5">
+                                                Court galleries & quiet rooms — faint speech captured cleanly
+                                            </span>
+                                        </label>
+                                        <div
+                                            id="aloa-quiet-mode-toggle"
+                                            role="switch"
+                                            aria-checked={whisperMode}
+                                            aria-label="Quiet Mode"
+                                            tabIndex={0}
+                                            onClick={() => toggleWhisper()}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter' || e.key === ' ') {
+                                                    e.preventDefault();
+                                                    toggleWhisper();
+                                                }
+                                            }}
+                                            className={`${
+                                                whisperMode ? 'bg-primary-600' : 'bg-slate-300 dark:bg-zinc-700'
+                                            } relative inline-flex items-center h-6 rounded-full w-11 transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2`}
+                                        >
+                                            <span
+                                                className={`${
+                                                    whisperMode ? 'translate-x-6' : 'translate-x-1'
+                                                } inline-block w-4 h-4 transform bg-white dark:bg-zinc-900 rounded-full transition-transform`}
+                                            />
+                                        </div>
+                                    </div>
+                                    {isMobile ? (
+                                        <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                                            <label
+                                                htmlFor="aloa-startup-toggle"
+                                                className="text-sm font-semibold text-slate-800 dark:text-zinc-200 leading-tight min-w-0"
+                                            >
+                                                Start in ALOA Vox on mobile
+                                                <span className="block text-2xs font-normal text-slate-400 dark:text-zinc-500 mt-0.5">
+                                                    Launch straight there instead of the dashboard
+                                                </span>
+                                            </label>
+                                            <div
+                                                id="aloa-startup-toggle"
+                                                role="switch"
+                                                aria-checked={startInQuickCapture}
+                                                aria-label="Start in ALOA Vox on mobile"
+                                                tabIndex={0}
+                                                onClick={() => toggleStartup()}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter' || e.key === ' ') {
+                                                        e.preventDefault();
+                                                        toggleStartup();
+                                                    }
+                                                }}
+                                                className={`${
+                                                    startInQuickCapture ? 'bg-primary-600' : 'bg-slate-300 dark:bg-zinc-700'
+                                                } relative inline-flex items-center h-6 rounded-full w-11 transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2`}
+                                            >
+                                                <span
+                                                    className={`${
+                                                        startInQuickCapture ? 'translate-x-6' : 'translate-x-1'
+                                                    } inline-block w-4 h-4 transform bg-white dark:bg-zinc-900 rounded-full transition-transform`}
+                                                />
+                                            </div>
+                                        </div>
+                                    ) : null}
+                                    <MenuSeparator />
+                                    {mode === 'capture' ? (
+                                        <MenuItem
+                                            icon={<SparklesIcon className="w-4 h-4" />}
+                                            onClick={() => {
+                                                setSettingsOpen(false);
+                                                openTipsRef.current?.();
+                                            }}
+                                        >
+                                            Voice tips, snippets & dictionary
+                                        </MenuItem>
+                                    ) : null}
+                                    <MenuItem
+                                        icon={<CogIcon className="w-4 h-4" />}
+                                        onClick={exitToSettings}
+                                    >
+                                        All settings
+                                    </MenuItem>
+                                </Menu>
+                            </div>
+                            {/* §1.4 Close semantics: onClick (not pointerdown),
+                                44x44 target, label shown ≥sm. */}
+                            <Button
+                                variant="ghost"
+                                size="md"
+                                icon={XMarkIcon}
+                                onClick={(e) => { e.stopPropagation(); void requestClose(); }}
+                                aria-label="Close"
+                                title="Close"
+                                className="flex-shrink-0"
+                            >
+                                <span className="hidden sm:inline">Close</span>
+                            </Button>
                         </div>
-                        {/* §1.4 Close semantics: onClick (not pointerdown),
-                            44x44 target, label shown ≥sm. */}
-                        <Button
-                            variant="ghost"
-                            size="md"
-                            icon={XMarkIcon}
-                            onClick={(e) => { e.stopPropagation(); void requestClose(); }}
-                            aria-label="Close"
-                            title="Close"
-                            className="flex-shrink-0"
-                        >
-                            <span className="hidden sm:inline">Close</span>
-                        </Button>
                     </div>
 
                     {mode === 'court' ? (
@@ -220,15 +416,19 @@ const AloaPanel: React.FC = () => {
                             />
                         </ErrorBoundary>
                     ) : mode === 'capture' ? (
-                        // Vox: the embedded pane keeps only pane-specific
-                        // chrome (the thin Vox sub-row + the bottom mode
-                        // bar); the panel top row owns navigation.
+                        // Vox: ROUND 45 — the embedded pane's compact header
+                        // strip (the "second header" with the pulsating Vox
+                        // box) is REMOVED; the pane renders only its stage
+                        // (search/ask bar, mic, recent notes) and the bottom
+                        // mode bar. The panel top row owns ALL chrome.
                         <ErrorBoundary>
                             <QuickCaptureView
                                 embedded
                                 onExitEmbedded={closePanel}
                                 onCaptureBusyChange={setCaptureBusy}
                                 registerStopAndKeep={registerStopAndKeep}
+                                whisperModeOverride={whisperMode}
+                                registerOpenTips={registerOpenTips}
                             />
                         </ErrorBoundary>
                     ) : (

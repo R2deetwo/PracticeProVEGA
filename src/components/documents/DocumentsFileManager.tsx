@@ -2,20 +2,20 @@ import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react'
 import { Document, Matter, DocumentCategory, DocumentFolder, User, UserRole } from '../../types';
 import {
     PlusIcon, SearchIcon, LargeFolderIcon, EditIcon, UploadIcon,
-    ChevronRightIcon, ChevronLeftIcon, GridIcon, ListIcon,
+    ChevronRightIcon, ChevronLeftIcon, GridIcon, ListIcon, ChevronDownIcon,
 } from '../../constants';
 import { useUI } from '../../contexts/UIContext';
 import { useDocumentState } from '../../contexts/DocumentContext';
-import { Button, Input, Select } from '../ui';
+import { Button, Input, Menu, MenuItem, MenuLabel } from '../ui';
 import { dateSortKeySafe } from '../../utils/formatting';
 import {
     buildFolderTree, flattenTree, breadcrumbNodes, searchDocuments, searchFolders,
-    FolderNode,
+    sortFolderNodes, FolderNode, type SortKey, type SortDir,
 } from '../../utils/documentFolderTree';
 import { Z_CLASS } from '../../overlays/constants';
 import {
     ModalShell, DocMenuSheet, FolderMenuSheet, MoveModal,
-    FolderGridContent, FolderRowsContent, SearchResults,
+    FolderGridContent, FolderRowsContent, SearchResults, DocRow,
 } from './fileManagerParts';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -56,7 +56,14 @@ export interface DocumentsFileManagerProps {
     onQuickPreview: (doc: Document) => void;
 }
 
-type SortKey = 'name' | 'modified';
+/** ROUND 45: the four sort choices the owner listed by name — one constant
+ *  source for the sort Menu's rows (and the trigger's live label). */
+const SORT_OPTIONS: { key: SortKey; dir: SortDir; label: string }[] = [
+    { key: 'modified', dir: 'desc', label: 'Newest first' },
+    { key: 'modified', dir: 'asc', label: 'Oldest first' },
+    { key: 'name', dir: 'asc', label: 'Name A to Z' },
+    { key: 'name', dir: 'desc', label: 'Name Z to A' },
+];
 
 const isTouchDevice = () => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -89,14 +96,23 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
 
     const [sortKey, setSortKey] = useState<SortKey>('modified');
     const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+    const [sortMenuOpen, setSortMenuOpen] = useState(false);
+    const sortAnchorRef = useRef<HTMLDivElement>(null);
     const [search, setSearch] = useState('');
-    const [searchScope, setSearchScope] = useState<'folder' | 'all'>('all');
+    // ROUND 45 (owner report 2026-12-02 — "when I hit all and when I hit
+    // folder, they do nothing"): the scope toggle is now a REAL view filter,
+    // not just a search-scope hint. 'folder' (default) = the folder-tree
+    // browse (folder tiles + the current folder's files); 'all' = a flat
+    // list of every document in the firm with its folder as the row hint.
+    // While a search is active it keeps its original search-scope meaning.
+    const [searchScope, setSearchScope] = useState<'folder' | 'all'>('folder');
     const [assignmentFilter, setAssignmentFilter] = useState<'all' | 'my'>(
         currentUser?.role === UserRole.Admin ? 'all' : 'my'
     );
 
     const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
     const [newMenuOpen, setNewMenuOpen] = useState(false);
+    const newAnchorRef = useRef<HTMLDivElement>(null);
     const [menuDoc, setMenuDoc] = useState<Document | null>(null);
     const [folderMenuNode, setFolderMenuNode] = useState<FolderNode | null>(null);
     const [renameTarget, setRenameTarget] = useState<Document | null>(null);
@@ -179,6 +195,17 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
         if (current.kind === 'root') return tree.children;
         return current.children;
     }, [current, tree]);
+
+    // ROUND 45 (owner report 2026-12-02): the folder tiles ALSO follow the
+    // sort control — the root view is folders, so sorting only the file
+    // list meant pressing the control visibly changed NOTHING (the owner:
+    // "when I press them they do absolutely nothing"). Name sorts order
+    // by label; date sorts by the folder's rolled-up newest-document date
+    // (empty folders always last).
+    const sortedFolders = useMemo(
+        () => sortFolderNodes(visibleFolders, sortKey, sortDir),
+        [visibleFolders, sortKey, sortDir]
+    );
 
     const categoryName = useCallback((id?: string) => categories.find(c => c.id === id)?.name, [categories]);
 
@@ -310,6 +337,10 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
 
     const docFiles = useMemo(() => sortDocs(current.docs), [current, sortDocs]);
     const sortedSearchDocs = useMemo(() => sortDocs(searchHits.map(h => h.doc)), [searchHits, sortDocs]);
+    // ROUND 45: the flat ALL-documents list (scope = "All", no search) —
+    // every document in the firm, sorted by the same control, each row
+    // carrying its folder as the subtitle hint.
+    const allFlatDocs = useMemo(() => sortDocs(scopedDocuments), [scopedDocuments, sortDocs]);
 
     const findDocAndMove = useCallback((docId: string, node: FolderNode) => {
         const doc = scopedDocuments.find(d => d.id === docId);
@@ -388,39 +419,73 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                                 </svg>
                             </Button>
                         )}
+                        {/* ROUND 45: the scope toggle is now a real VIEW
+                            filter, not just a search-scope hint — with no
+                            search, "All" = flat all-documents list and
+                            "Folder" = the folder browse. */}
                         <div className="flex items-center gap-0.5 px-1.5 border-l border-slate-200 dark:border-zinc-700 flex-shrink-0">
                             <Button variant="bare" 
                                 onClick={() => setSearchScope('all')}
                                 className={`px-2 py-1 text-3xs font-black uppercase tracking-wide rounded transition-colors ${searchScope === 'all' ? 'bg-primary-600 text-white' : 'text-slate-500 hover:text-slate-700 dark:hover:text-zinc-300'}`}
-                                title="Search across all documents"
+                                title="Every document across all folders — flat list (and search scope)"
                             >All</Button>
                             <Button variant="bare" 
                                 onClick={() => setSearchScope('folder')}
                                 className={`px-2 py-1 text-3xs font-black uppercase tracking-wide rounded transition-colors ${searchScope === 'folder' ? 'bg-primary-600 text-white' : 'text-slate-500 hover:text-slate-700 dark:hover:text-zinc-300'}`}
-                                title="Search only inside the current folder"
+                                title="Browse by folder — tiles + this folder's files (and search scope)"
                             >Folder</Button>
                         </div>
                     </div>
 
                     {/* Compact control cluster: sort · view · My/All · + New.
                         One line on desktop; on phones the cluster scrolls
-                        horizontally (uncrowded, nothing hidden). */}
+                        horizontally (uncrowded, nothing hidden).
+                        ROUND 45: the sort control and the New menu are the
+                        shared Menu primitive (portal + clamping) — the old
+                        absolute dropdowns were CLIPPED by this very
+                        overflow-x-auto cluster on desktop (one of the
+                        owner's "still clipped on the desktop" reports). */}
                     <div className="flex items-center gap-1.5 flex-shrink-0 max-w-full overflow-x-auto custom-scrollbar">
-                        <Select styleVariant="bare" 
-                            value={`${sortKey}:${sortDir}`}
-                            onChange={(e) => {
-                                const [k, d] = e.target.value.split(':');
-                                setSortKey(k as SortKey);
-                                setSortDir(d as 'asc' | 'desc');
-                            }}
-                            selectClassName="px-2 py-2 text-xs font-bold bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg text-slate-600 dark:text-zinc-300 focus:ring-2 focus:ring-primary-500 flex-shrink-0"
-                            aria-label="Sort"
-                        >
-                            <option value="modified:desc">Newest first</option>
-                            <option value="modified:asc">Oldest first</option>
-                            <option value="name:asc">Name A→Z</option>
-                            <option value="name:desc">Name Z→A</option>
-                        </Select>
+                        {/* Sort — ROUND 45: a Menu (one dropdown grammar across
+                            the app, native <select> look retired here); the
+                            trigger shows the LIVE choice so the control's
+                            effect is always visible. */}
+                        <div ref={sortAnchorRef} className="flex-shrink-0">
+                            <Button variant="bare"
+                                onClick={() => setSortMenuOpen(o => !o)}
+                                aria-haspopup="menu"
+                                aria-expanded={sortMenuOpen}
+                                aria-label="Sort documents"
+                                title="Sort — folders and files follow this"
+                                className="flex items-center gap-1.5 px-2.5 py-2 text-xs font-bold bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg text-slate-600 dark:text-zinc-300 hover:border-primary-400 transition-colors"
+                            >
+                                {SORT_OPTIONS.find(o => o.key === sortKey && o.dir === sortDir)?.label || 'Newest first'}
+                                <ChevronDownIcon className="w-3.5 h-3.5 opacity-60" />
+                            </Button>
+                            <Menu
+                                anchorRef={sortAnchorRef}
+                                open={sortMenuOpen}
+                                onClose={() => setSortMenuOpen(false)}
+                                align="start"
+                                minWidth={180}
+                                ariaLabel="Sort documents"
+                            >
+                                <MenuLabel>Sort by</MenuLabel>
+                                {SORT_OPTIONS.map(option => (
+                                    <MenuItem
+                                        key={`${option.key}:${option.dir}`}
+                                        active={sortKey === option.key && sortDir === option.dir}
+                                        onClick={() => {
+                                            setSortKey(option.key);
+                                            setSortDir(option.dir);
+                                            setSortMenuOpen(false);
+                                        }}
+                                    >
+                                        {option.label}
+                                    </MenuItem>
+                                ))}
+                            </Menu>
+                        </div>
 
                         {/* Rows / Grid switcher */}
                         <div className="flex items-center bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg overflow-hidden flex-shrink-0">
@@ -450,8 +515,10 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                             >All</Button>
                         </div>
 
-                        {/* + New */}
-                        <div className="relative flex-shrink-0">
+                        {/* + New — ROUND 45: the shared Menu primitive (portal to
+                            body): the old absolute panel inside this
+                            overflow-x-auto cluster was clipped on desktop. */}
+                        <div ref={newAnchorRef} className="flex-shrink-0">
                             <Button variant="bare" 
                                 onClick={() => setNewMenuOpen(o => !o)}
                                 className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-bold hover:bg-primary-700 shadow-sm transition-colors"
@@ -460,44 +527,44 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                             >
                                 <PlusIcon className="w-3.5 h-3.5" /> New
                             </Button>
-                            {newMenuOpen && (
-                                <>
-                                    <div className={`fixed inset-0 ${Z_CLASS.panelOverlay}`} onClick={() => setNewMenuOpen(false)} />
-                                    <div className={`absolute right-0 top-full mt-1 ${Z_CLASS.panelFloat} w-56 bg-white dark:bg-zinc-800 rounded-lg shadow-xl border border-slate-200 dark:border-zinc-700 py-1.5`} role="menu" aria-label="New">
-                                        {/* Menu-row grammar (owner bug report 2026-12-02): Button's
-                                            BASE injects justify-center, so dropdown ROWS built on
-                                            <Button> must pass justify-start + text-left —
-                                            otherwise the icon+label cluster paints centered. */}
-                                        <Button variant="bare" 
-                                            onClick={() => { setNewMenuOpen(false); onCreateDocument({ matterId: currentMatterId }); }}
-                                            className="w-full flex items-center justify-start text-left gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700"
-                                        >
-                                            <EditIcon className="w-4 h-4 text-primary-500" /> Create Document
-                                        </Button>
-                                        <Button variant="bare" 
-                                            onClick={() => { setNewMenuOpen(false); triggerUpload(); }}
-                                            className="w-full flex items-center justify-start text-left gap-3 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700"
-                                        >
-                                            <UploadIcon className="w-4 h-4 text-blue-500" /> Upload File
-                                        </Button>
-                                        <Button variant="bare" 
-                                            onClick={() => {
-                                                setNewMenuOpen(false);
-                                                if (!canCreateFolder) {
-                                                    addToast(`Matter folders organize themselves — custom folders live at the top level or inside General.`, { type: 'info' });
-                                                    return;
-                                                }
-                                                setNewFolderName('');
-                                                setFolderRenameTarget(null);
-                                                setNewFolderOpen(true);
-                                            }}
-                                            className={`w-full flex items-center justify-start text-left gap-3 px-4 py-2.5 text-sm font-semibold ${canCreateFolder ? 'text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700' : 'text-slate-300 dark:text-zinc-600 cursor-not-allowed'}`}
-                                        >
-                                            <LargeFolderIcon className="w-4 h-4 text-amber-500" /> Create Folder
-                                        </Button>
-                                    </div>
-                                </>
-                            )}
+                            <Menu
+                                anchorRef={newAnchorRef}
+                                open={newMenuOpen}
+                                onClose={() => setNewMenuOpen(false)}
+                                align="end"
+                                minWidth={224}
+                                ariaLabel="New"
+                            >
+                                <MenuItem
+                                    icon={<EditIcon className="w-4 h-4 text-primary-500" />}
+                                    onClick={() => { setNewMenuOpen(false); onCreateDocument({ matterId: currentMatterId }); }}
+                                >
+                                    Create Document
+                                </MenuItem>
+                                <MenuItem
+                                    icon={<UploadIcon className="w-4 h-4 text-blue-500" />}
+                                    onClick={() => { setNewMenuOpen(false); triggerUpload(); }}
+                                >
+                                    Upload File
+                                </MenuItem>
+                                <MenuItem
+                                    icon={<LargeFolderIcon className="w-4 h-4 text-amber-500" />}
+                                    disabled={!canCreateFolder}
+                                    description={canCreateFolder ? undefined : 'Matter folders organize themselves — custom folders live at the top level or inside General.'}
+                                    onClick={() => {
+                                        setNewMenuOpen(false);
+                                        if (!canCreateFolder) {
+                                            addToast(`Matter folders organize themselves — custom folders live at the top level or inside General.`, { type: 'info' });
+                                            return;
+                                        }
+                                        setNewFolderName('');
+                                        setFolderRenameTarget(null);
+                                        setNewFolderOpen(true);
+                                    }}
+                                >
+                                    Create Folder
+                                </MenuItem>
+                            </Menu>
                         </div>
                     </div>
                 </div>
@@ -520,10 +587,41 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                         onOpen={onDocOpen}
                         onMenu={setMenuDoc}
                     />
+                ) : searchScope === 'all' ? (
+                    // ROUND 45: scope "All" (no search) — the flat
+                    // all-documents view: every document in the firm, sorted
+                    // by the live control, each row carrying its folder as
+                    // the subtitle. The All/Folder toggle now DOES
+                    // something in browse mode too.
+                    <div className="space-y-2">
+                        <p className="text-2xs font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500">
+                            All documents — {allFlatDocs.length}
+                            <span className="ml-1.5 font-normal normal-case tracking-normal text-slate-400 dark:text-zinc-600">across every folder · tap “Folder” for the folder view</span>
+                        </p>
+                        {allFlatDocs.length === 0 ? (
+                            <p className="text-sm text-slate-400 dark:text-zinc-500 py-8 text-center">
+                                No documents yet — upload with New → Upload File.
+                            </p>
+                        ) : allFlatDocs.map(doc => (
+                            <DocRow
+                                key={doc.id}
+                                doc={doc}
+                                selected={selectedDocId === doc.id}
+                                isTouch={isTouch}
+                                categoryName={categoryName(doc.categoryId)}
+                                showAssign={!doc.matterId && !doc.matter}
+                                matterHint={parentByDocId.get(doc.id)?.label}
+                                onSelect={() => onDocSingleClick(doc)}
+                                onOpen={() => onDocOpen(doc)}
+                                onMenu={() => setMenuDoc(doc)}
+                                onAssignToMatter={() => setLinkToMatterTarget(doc)}
+                            />
+                        ))}
+                    </div>
                 ) : view === 'grid' ? (
                     <FolderGridContent
                         current={current}
-                        visibleFolders={visibleFolders}
+                        visibleFolders={sortedFolders}
                         docFiles={docFiles}
                         selectedDocId={selectedDocId}
                         isTouch={isTouch}
@@ -544,7 +642,7 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                 ) : (
                     <FolderRowsContent
                         current={current}
-                        visibleFolders={visibleFolders}
+                        visibleFolders={sortedFolders}
                         docFiles={docFiles}
                         selectedDocId={selectedDocId}
                         isTouch={isTouch}

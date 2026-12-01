@@ -19,6 +19,8 @@ import { useProduct } from '../../contexts/ProductContext';
 import { v4 as uuidv4 } from 'uuid';
 import { parseAloaMarkdown } from '../../utils/markdownUtils';
 import { Button, Badge } from '../ui';
+// ROUND 45: the model menu rides the shared dropdown standard.
+import { Menu, MenuItem, MenuLabel } from '../ui';
 import { buildAccountContext as buildAccountContextPure } from '../../utils/aloaAccountContext';
 import { runAriaFinancialQuery, describeAriaFinancialQuery, isAriaFinancialReport } from '../../utils/ariaFinancials';
 import { requiresQuickActionConfirmation, describeQuickAction, confirmButtonLabel } from '../../utils/quickActionPolicy';
@@ -126,24 +128,22 @@ const ModelMenu: React.FC<{
     model: string;
     onSelect: (value: 'auto' | 'flash' | 'pro' | 'research') => void;
 }> = ({ model, onSelect }) => {
+    // ROUND 45: the panel is the shared Menu primitive — portal to body +
+    // measured clamping — so it can NEVER clip against the ALOA side
+    // panel's overflow-hidden (the owner's clipped AUTO dropdown report,
+    // 2026-12-02). The old absolute right-0 panel opened LEFTWARD from a
+    // chip near the panel's left edge and was cut off at that edge.
     const [open, setOpen] = React.useState(false);
-    const menuRef = React.useRef<HTMLDivElement>(null);
+    const anchorRef = React.useRef<HTMLDivElement>(null);
     React.useEffect(() => {
         if (!open) return;
-        const onDown = (e: MouseEvent) => {
-            if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpen(false);
-        };
         const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
-        document.addEventListener('mousedown', onDown);
         document.addEventListener('keydown', onKey, true);
-        return () => {
-            document.removeEventListener('mousedown', onDown);
-            document.removeEventListener('keydown', onKey, true);
-        };
+        return () => document.removeEventListener('keydown', onKey, true);
     }, [open]);
     const active = MODEL_OPTIONS.find((option) => option.value === model);
     return (
-        <div ref={menuRef} className="relative">
+        <div ref={anchorRef} className="relative">
             <button
                 onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
                 aria-haspopup="menu"
@@ -155,30 +155,29 @@ const ModelMenu: React.FC<{
                 <SparklesIcon className="w-2.5 h-2.5" />
                 {active?.label ?? model}
             </button>
-            {open ? (
-                <div
-                    role="menu"
-                    aria-label="AI mode"
-                    className={`absolute right-0 top-full mt-2 w-64 rounded-lg border border-hairline bg-surface dark:bg-zinc-900 shadow-lg p-1.5 ${Z_CLASS.panelMenu}`}
-                >
-                    {MODEL_OPTIONS.map((option) => (
-                        <button
-                            key={option.value}
-                            role="menuitemradio"
-                            aria-checked={option.value === model}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onSelect(option.value);
-                                setOpen(false);
-                            }}
-                            className={`w-full text-left px-3 py-2 rounded-md transition-colors ${option.value === model ? 'bg-primary-50 dark:bg-primary-900/30' : 'hover:bg-surface dark:hover:bg-zinc-800'}`}
-                        >
-                            <span className="block text-xs font-bold text-strong dark:text-zinc-100">{option.label}{option.value === model ? ' ✓' : ''}</span>
-                            <span className="block text-2xs text-muted mt-0.5 leading-snug">{option.description}</span>
-                        </button>
-                    ))}
-                </div>
-            ) : null}
+            <Menu
+                anchorRef={anchorRef}
+                open={open}
+                onClose={() => setOpen(false)}
+                align="start"
+                minWidth={256}
+                ariaLabel="AI mode"
+            >
+                <MenuLabel>AI mode</MenuLabel>
+                {MODEL_OPTIONS.map((option) => (
+                    <MenuItem
+                        key={option.value}
+                        active={option.value === model}
+                        description={option.description}
+                        onClick={() => {
+                            onSelect(option.value);
+                            setOpen(false);
+                        }}
+                    >
+                        {option.label}
+                    </MenuItem>
+                ))}
+            </Menu>
         </div>
     );
 };

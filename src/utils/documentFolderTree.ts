@@ -304,3 +304,33 @@ export function searchFolders(root: FolderNode, query: string): FolderNode[] {
         return hay.some(h => h.includes(q));
     });
 }
+
+// ─── Folder sorting (Round 45, owner report 2026-12-02) ─────────────────────
+
+export type SortKey = 'name' | 'modified';
+export type SortDir = 'asc' | 'desc';
+
+/**
+ * Sorts FOLDER tiles by the same rule the file list uses — the owner's
+ * report ("there's newest first, oldest first, name A to Z, name Z to A —
+ * when I press them they do absolutely nothing") was that pressing the sort
+ * control visibly changed nothing at the Documents ROOT, where the view is
+ * folder tiles. `name` sorts by label; `modified` sorts by the folder's
+ * rolled-up `lastModified` (the newest document it contains — the tree's
+ * stamp() rollup keeps it current). Pure: never mutates the input.
+ */
+export function sortFolderNodes(nodes: FolderNode[], key: SortKey, dir: SortDir): FolderNode[] {
+    const mul = dir === 'asc' ? 1 : -1;
+    return [...nodes].sort((a, b) => {
+        if (key === 'name') return mul * (a.label || '').localeCompare(b.label || '');
+        const at = a.lastModified ? new Date(a.lastModified).getTime() || 0 : null;
+        const bt = b.lastModified ? new Date(b.lastModified).getTime() || 0 : null;
+        // Empty folders (no date) always sort to the END, regardless of
+        // direction — an empty folder first on "Oldest first" would read
+        // as a bug.
+        if (at === null && bt === null) return 0;
+        if (at === null) return 1;
+        if (bt === null) return -1;
+        return mul * (at - bt);
+    });
+}

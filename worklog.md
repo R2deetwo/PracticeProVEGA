@@ -21518,3 +21518,108 @@ session) was DEAD at push time (Authentication failed); rotated the remote
 to the live PAT stored in /home/z/my-project/.secrets/creds.json and the
 push + all workflow dispatches went through. PAT rotation at engagement
 end still owed.
+
+## Round 45 — One dropdown standard (Menu primitive) + ALOA top-row restructure + Documents filters that actually filter (2026-12-02)
+
+**The owner report (screenshots 1796152181241 / 312207 / 312586 / 218908):**
+menus still clipped; dropdown styles inconsistent across the app ("I like
+consistency"); inside ALOA the Vox pane carries a second header with the
+pulsating Vox box whose ⚙ menu clips — settings should ALWAYS rest in the
+top row beside Ask | Vox | Court; the Court pane's "Court Mode" strip should
+go; Vox must sit DEAD CENTER in the tab pill; and the Documents section's
+filters are dead ("when I hit all and when I hit folder, they do nothing …
+newest first / oldest first / name A to Z / name Z to A … when I press
+them they do absolutely nothing"), with something still clipped on desktop.
+
+### 1. The shared Menu primitive (src/components/ui/Menu.tsx)
+
+The dropdown twin of the Round 43 viewport-safe Tooltip — the ONE dropdown
+standard asked for:
+
+- **PORTAL to document.body** — the root cause of BOTH clipped-menu
+  reports: the ALOA side panel is `overflow-hidden` (clipped the AUTO model
+  menu at its left edge) and the Documents toolbar cluster is
+  `overflow-x-auto` (clipped the New menu — the "still clipped on the
+  desktop" report).
+- **Measured placement**: below-preferred, flips above when there is no
+  room, clamps all four sides with 12px collision padding, re-measures on
+  resize + scroll (capture) while open, height-capped (viewport − 24px,
+  internal scroll) so long menus never run off-screen.
+- **One visual grammar**: rounded-lg bordered panel (bg-white/zinc-800,
+  shadow-xl, py-1) on the panelMenu z-tier; MenuItem rows carry the Round 44
+  left-alignment law (w-full justify-start text-left), icon slot, optional
+  description sub-line, active ✓. MenuLabel + MenuSeparator for sections.
+- **Close semantics**: outside mousedown EXCLUDING the anchor (a close there
+  would race the trigger's own toggle and instantly reopen) + Escape.
+- Migrated this round: ALOA model menu (AUTO chip), ALOA panel settings
+  menu, Documents sort menu + New menu, Session Capture Export menu.
+
+### 2. ALOA top row (AloaPanel)
+
+- **Dead center**: the row is now `grid [minmax(0,1fr) auto minmax(0,1fr)]`
+  — equal side columns put the segmented pill at the row's exact midpoint
+  (the old flex centering sat it left of center because the ALOA-mark slot
+  was wider than Close). SegmentedToggle gains `equalSegments` (flex-1
+  segments) so "Vox" is dead-center INSIDE the pill too — the two fixes
+  the owner asked for.
+- **⚙ settings always rest in the top row**: a new settings menu mounted
+  in EVERY mode (beside Close) — Quiet Mode switch (state pushed down to
+  the Vox pane via `whisperModeOverride` so the capture hook picks it up),
+  Start-in-ALOA-Vox-on-mobile (phone-like), Voice tips (while the Vox pane
+  is mounted, via a registered imperative opener — the registerStopAndKeep
+  pattern), All settings. The menu is the shared Menu primitive — it can
+  never clip against the panel again.
+- **The second header is gone**: the embedded Vox pane's compact header
+  strip (the pulsating ALOA Vox box + its ⚙) renders NOTHING when embedded
+  — the stage starts directly under the panel's one top row. The
+  STANDALONE full-screen Vox surface keeps its own header (back affordance,
+  Vox box, ⚙) — no panel above it owns those there.
+- **The "Court Mode" strip is gone**: AloaCourtMode renders no header at
+  the diary root (the panel's top row already shows the Court segment
+  active). The inner views (matter briefing / Record outcome) keep their
+  Back + title header.
+
+### 3. Documents — filters that filter (DocumentsFileManager)
+
+- **Sort now visibly works everywhere**: the four choices (Newest first /
+  Oldest first / Name A to Z / Name Z to A — the owner's exact labels) now
+  drive BOTH the file list AND the folder tiles (`sortFolderNodes` in
+  documentFolderTree: name sorts by label; date sorts by the folder's
+  rolled-up newest-document stamp; empty folders always last; pure). The
+  root view is folder tiles, which is exactly why pressing the control
+  previously "did absolutely nothing".
+- **The sort control is the shared Menu** (native <select> retired here —
+  one dropdown grammar across the app) and the trigger shows the LIVE
+  choice, so the control's effect is always visible.
+- **All / Folder scope is now a real VIEW filter**, not just a
+  search-scope hint: "Folder" (default) = the folder-tree browse; "All" =
+  a flat all-documents list (every document in the firm, sorted, each row
+  carrying its folder as subtitle) — while a search is active the toggle
+  keeps its original search-scope meaning. The default flips 'all' →
+  'folder' so the home view keeps the folder tiles the owner approved;
+  search from the root is unchanged in practice (root = whole tree).
+- **Desktop clipping fixed**: the New menu rode the toolbar cluster's
+  `overflow-x-auto` (clipped) — now the portal Menu, immune.
+- Migrated to the primitive: sort menu + New menu (Create Document /
+  Upload File / Create Folder, with the folder-organizes-itself note as
+  the row description on the disabled state).
+
+### Tests (new: 24)
+
+- tests/unit/menuPrimitive.test.ts (11): portal-to-body; the one visual
+  grammar classes + height cap; the Round 44 row law on MenuItem; the
+  four placement laws (below, flip-above, left clamp, align-end right
+  clamp) via mocked rects; close semantics (outside click closes, anchor
+  click does NOT, Escape closes, panel click does not).
+- tests/unit/documentsSorting.test.ts (6): the four owner-named sorts on
+  folder tiles; empty-folders-last in both directions; purity.
+- tests/unit/aloaTopRowStandard.test.ts (7, source-contract pins): the
+  [1fr auto 1fr] grid; equalSegments; ⚙ in the top row before Close in
+  every mode on the shared Menu; whisperModeOverride plumbing; embedded
+  header removal; Court diary header removal.
+- Suite: 4456 passed + 1 skipped (was 4432).
+
+**Gates (all green):** tsc 0/0 · eslint 0 errors/79 warnings ·
+ui-primitives 2169 = baseline (ratchet held; the ModelMenu's raw <button>
+rows replaced by MenuItem — net raw-button count down) · vitest 4456 + 1
+skipped · vite production build ✓.

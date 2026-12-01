@@ -211,31 +211,38 @@ export const AloaCourtMode: React.FC<AloaCourtModeProps> = ({ onClose, initialMa
 
   return (
     <section className="flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-surface text-strong dark:bg-zinc-950 dark:text-zinc-100">
+      {/* ROUND 45 (owner directive 2026-12-02 — "we're going to remove that
+          second header, the one that says Court Mode"): the diary-root
+          header strip (spacer + "Court Mode" + spacer — pure duplication of
+          the panel's top row where the Court segment is already selected)
+          is REMOVED. The header still renders for the INNER views
+          (matter briefing / Record outcome) because it carries the inner
+          Back navigation — but with the matter/Record-outcome titles, not
+          the redundant "Court Mode" label. */}
+      {view !== "diary" ? (
       <header className="flex flex-shrink-0 items-center justify-between gap-2 border-b border-hairline bg-white px-3 py-3 dark:border-zinc-800 dark:bg-zinc-950 sm:px-4">
         {/* INNER Back — composes within the Court pane only (compose →
-            matter → diary). Hidden at the diary root: the panel's Ask | Vox |
-            Court segmented row is the one navigation model (§1.1). */}
-        {view !== "diary" ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            type="button"
-            icon={ArrowLeft}
-            onClick={goBack}
-            aria-label="Back"
-            className="min-w-0 flex-shrink-0"
-          >
-            <span className="hidden truncate sm:inline">Back</span>
-          </Button>
-        ) : (
-          <span className="min-w-0 flex-shrink-0 w-[72px]" aria-hidden="true" />
-        )}
+            matter → diary). The diary root renders no header at all now
+            (ROUND 45 — the panel's Ask | Vox | Court segmented row is the
+            one navigation model, §1.1). */}
+        <Button
+          variant="ghost"
+          size="sm"
+          type="button"
+          icon={ArrowLeft}
+          onClick={goBack}
+          aria-label="Back"
+          className="min-w-0 flex-shrink-0"
+        >
+          <span className="hidden truncate sm:inline">Back</span>
+        </Button>
         <h1 className="min-w-0 flex-1 truncate text-center text-sm font-extrabold sm:text-base">{headerTitle}</h1>
         {/* ROUND 24 (§1.4): Close lives in the panel's top row (busy-guarded);
             the Court header keeps no X of its own. Spacer keeps the title
             centered. */}
         <span className="min-w-0 flex-shrink-0 w-[72px]" aria-hidden="true" />
       </header>
+      ) : null}
 
       {view === "diary" || !selectedMatter ? (
         <SectionErrorBoundary sectionName="Court diary">{renderDiary()}</SectionErrorBoundary>

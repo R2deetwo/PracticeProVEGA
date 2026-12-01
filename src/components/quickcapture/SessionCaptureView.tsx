@@ -16,6 +16,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../ui/Button";
+// ROUND 45: the Export menu rides the shared dropdown standard.
+import { Menu, MenuItem } from "../ui";
 import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 import {
@@ -104,15 +106,8 @@ export const SessionCaptureView: React.FC<{ onExit: () => void }> = ({ onExit })
     loadRecent();
   }, [loadRecent, vox.phase]);
 
-  // Click-outside for the export menu.
-  useEffect(() => {
-    if (!exportOpen) return;
-    const onDown = (e: PointerEvent) => {
-      if (exportRef.current && !exportRef.current.contains(e.target as Node)) setExportOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [exportOpen]);
+  // (ROUND 45: the old click-outside effect for the export menu is gone —
+  //  the shared Menu handles outside-click/Escape/positioning itself.)
 
   const player = useVoxAudioPlayer(vox.session?.clientLocalId || null, vox.session?.audioSegments || [], {
     onError: (msg) => addToast(msg, { type: "info" }),
@@ -510,30 +505,28 @@ export const SessionCaptureView: React.FC<{ onExit: () => void }> = ({ onExit })
                 size="sm"
                 icon={DownloadIcon}
                 onClick={() => setExportOpen((v) => !v)}
+                aria-haspopup="menu"
                 aria-expanded={exportOpen}
               >
                 Export
                 <ChevronDownIcon className="w-3.5 h-3.5 opacity-60" aria-hidden="true" />
               </Button>
-              {exportOpen ? (
-                <div className="absolute right-0 top-full mt-1.5 w-44 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg shadow-slate-900/10 flex flex-col p-1" role="menu" aria-label="Export session">
-                  {/* Menu-row grammar (owner bug report 2026-12-02, "contents of
-                      this dropdown are not left aligned"): Button's BASE injects
-                      justify-center, so every dropdown ROW built on <Button> MUST
-                      pass justify-start (+ text-left) or its contents paint
-                      centered. Lexicographic order makes the override win
-                      (justify-start sorts after justify-center). */}
-                  <Button variant="ghost" size="sm" className="w-full justify-start text-left" onClick={() => void handleExport("md")}>
-                    Markdown (.md)
-                  </Button>
-                  <Button variant="ghost" size="sm" className="w-full justify-start text-left" onClick={() => void handleExport("docx")}>
-                    Word (.docx)
-                  </Button>
-                  <Button variant="ghost" size="sm" className="w-full justify-start text-left" icon={ClipboardIcon} onClick={() => void handleExport("copy")}>
-                    Copy everything
-                  </Button>
-                </div>
-              ) : null}
+              {/* ROUND 45: the shared Menu primitive — portal to body + measured
+                  clamping + the one row grammar (left-aligned). */}
+              <Menu
+                anchorRef={exportRef}
+                open={exportOpen}
+                onClose={() => setExportOpen(false)}
+                align="end"
+                minWidth={176}
+                ariaLabel="Export session"
+              >
+                <MenuItem onClick={() => void handleExport("md")}>Markdown (.md)</MenuItem>
+                <MenuItem onClick={() => void handleExport("docx")}>Word (.docx)</MenuItem>
+                <MenuItem icon={<ClipboardIcon className="w-4 h-4" />} onClick={() => void handleExport("copy")}>
+                  Copy everything
+                </MenuItem>
+              </Menu>
             </div>
             {confirmDelete === session.clientLocalId ? (
               <div className="flex items-center gap-1">
