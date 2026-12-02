@@ -27,8 +27,11 @@ import { Z_CLASS } from '../../overlays/constants';
 // borders, slate-900 titles, slate-500 metadata. Dark classes preserved.
 const CARD = 'relative bg-white dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 rounded-lg hover:border-primary-400/70 hover:shadow-sm transition-all';
 // Round 40: WIDE cards only — cramped 3–5 column tiles truncated titles to
-// 3–4 characters. One column on phones, 2 in small panels, 3–4 max on XL.
-const GRID_COLS = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3';
+// 3–4 characters. ROUND 46 (Phase 1): the column count is INTRINSIC to the
+// pane (auto-fill + minmax), not to the viewport — a resizable master pane
+// gets exactly as many ~210px card columns as it has room for (1 in a
+// 340px pane, 2–3 as it grows), same grammar as the APK's grid.
+const GRID_COLS = 'grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3';
 const KEBAB = 'p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-zinc-700 transition-colors flex-shrink-0';
 // Every action label stays on ONE line — never stacks into a narrow column.
 const ACTION_NOWRAP = 'whitespace-nowrap';
@@ -351,7 +354,7 @@ const FolderRow: React.FC<FolderRowProps> = ({ node, isDropTarget, onOpen, onMen
             onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
             onDrop={(e) => { e.preventDefault(); onDropOnFolder(); }}
             title={node.label}
-            className={`${CARD} flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer ${isDropTarget ? 'ring-2 ring-primary-400 border-primary-400' : ''}`}
+            className={`${CARD} flex items-center gap-3 px-3.5 py-3 cursor-pointer ${isDropTarget ? 'ring-2 ring-primary-400 border-primary-400' : ''}`}
         >
             {/* Round 41: icon in a soft tile + right chevron affordance. */}
             <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${tile}`}>
@@ -415,7 +418,7 @@ export const DocRow: React.FC<DocRowProps> = ({ doc, selected, isTouch, category
             onClick={() => (isTouch ? onOpen() : onSelect())}
             onDoubleClick={onOpen}
             title={doc.title}
-            className={`${CARD} flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer ${selected ? 'ring-2 ring-primary-400 border-primary-400' : ''}`}
+            className={`${CARD} flex items-center gap-3 px-3.5 py-3 cursor-pointer ${selected ? 'ring-2 ring-primary-400 border-primary-400' : ''}`}
         >
             {/* Selection accent — the mockup's left blue edge. */}
             {selected && <span aria-hidden="true" className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-primary-500 flex-shrink-0" />}

@@ -5,6 +5,7 @@ import {
     ChevronRightIcon, ChevronLeftIcon, GridIcon, ListIcon, ChevronDownIcon,
 } from '../../constants';
 import { useUI } from '../../contexts/UIContext';
+import { usePaneWidth } from '../../hooks/usePaneWidth';
 import { useDocumentState } from '../../contexts/DocumentContext';
 import { Button, Input, Menu, MenuItem, MenuLabel } from '../ui';
 import { dateSortKeySafe } from '../../utils/formatting';
@@ -348,15 +349,24 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
     }, [scopedDocuments, performMove]);
 
     // ═════════════════════════════ RENDER ═════════════════════════════════
+    // ROUND 46 (Phase 1): pane-width-driven chrome. The toolbar adapts to
+    // the MEASURED master-pane width, never the viewport — a 340px pane on
+    // a 1920px display must not lay its controls out like a 1920px canvas
+    // (the root cause of every "sm:flex-row inside the pane" cramp).
+    // 0 = not yet measured → the safe narrow fallback for one frame.
+    const [paneRef, paneWidth] = usePaneWidth<HTMLDivElement>();
+    const paneWide = paneWidth >= 560;
+    const panePad = paneWide ? 'px-4' : 'px-3';
+
     return (
-        <div className="flex flex-col h-full min-h-0 bg-white dark:bg-zinc-900">
+        <div ref={paneRef} className="flex flex-col h-full min-h-0 bg-white dark:bg-zinc-900">
             <Input styleVariant="bare"  autoComplete="off" data-lpignore="true"
                 type="file" ref={fileInputRef} onChange={handleFilesSelected}
                 inputClassName="hidden" multiple accept=".pdf,.docx,.doc,.txt,.jpg,.jpeg,.png"
             />
 
             {/* ─── Breadcrumb bar ─── */}
-            <div className="flex items-center gap-1 px-3 sm:px-4 py-2 border-b border-slate-100 dark:border-zinc-800 flex-shrink-0 overflow-x-auto custom-scrollbar">
+            <div className={`flex items-center gap-1 ${panePad} py-2 border-b border-slate-100 dark:border-zinc-800 flex-shrink-0 overflow-x-auto custom-scrollbar`}>
                 {path.length > 0 && (
                     <Button variant="bare" 
                         onClick={() => navigateTo(path.length >= 2 ? path[path.length - 2] : 'root')}
@@ -381,7 +391,7 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                         <Button variant="bare" 
                             onClick={() => navigateTo(node.id)}
                             title={node.label}
-                            className="flex-shrink-0 max-w-[36vw] sm:max-w-[220px] truncate px-2 py-1 rounded-md text-sm font-bold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+                            className="flex-shrink-0 max-w-[42%] truncate px-2 py-1 rounded-md text-sm font-bold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
                         >
                             {node.label}
                         </Button>
@@ -390,12 +400,16 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
             </div>
 
             {/* ─── Toolbar (Round 40: one search control + one compact control
-                cluster — no more six pill clusters fighting for width) ─── */}
-            <div className="flex-shrink-0 px-3 sm:px-4 py-2 border-b border-slate-100 dark:border-zinc-800">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                cluster — no more six pill clusters fighting for width).
+                ROUND 46 (Phase 1): the row/column switch is PANE-measured
+                (usePaneWidth), not `sm:flex-row` — below 560px the cluster
+                keeps its own row under a full-width search; above it, search
+                and controls share one line and the search gets real width. ─── */}
+            <div className={`flex-shrink-0 ${panePad} py-2 border-b border-slate-100 dark:border-zinc-800`}>
+                <div className={`flex gap-2 ${paneWide ? 'flex-row items-center' : 'flex-col'}`}>
                     {/* Search + scope — ONE control: input with an attached
                         All/Folder suffix inside the same bordered container. */}
-                    <div className="flex-1 min-w-0 flex items-stretch bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg focus-within:ring-2 focus-within:ring-primary-500 focus-within:border-transparent transition-all">
+                    <div className={`${paneWide ? 'flex-1 min-w-0' : 'w-full'} flex items-stretch bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg focus-within:ring-2 focus-within:ring-primary-500 focus-within:border-transparent transition-all`}>
                         <div className="relative flex-1 min-w-0">
                             <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                             <Input styleVariant="bare"  autoComplete="off" data-lpignore="true"
@@ -445,7 +459,7 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                         absolute dropdowns were CLIPPED by this very
                         overflow-x-auto cluster on desktop (one of the
                         owner's "still clipped on the desktop" reports). */}
-                    <div className="flex items-center gap-1.5 flex-shrink-0 max-w-full overflow-x-auto custom-scrollbar">
+                    <div className={`flex items-center gap-1.5 ${paneWide ? 'flex-shrink-0' : 'self-start'} max-w-full overflow-x-auto custom-scrollbar`}>
                         {/* Sort — ROUND 45: a Menu (one dropdown grammar across
                             the app, native <select> look retired here); the
                             trigger shows the LIVE choice so the control's
@@ -571,7 +585,7 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
             </div>
 
             {/* ─── Content ─── */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 min-h-0">
+            <div className={`flex-1 overflow-y-auto custom-scrollbar ${paneWide ? 'p-4' : 'p-3'} min-h-0`}>
                 {activeSearch ? (
                     <SearchResults
                         hits={searchHits}
