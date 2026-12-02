@@ -21879,3 +21879,83 @@ z-[9999] systemAlert tier present in main — all four fixes are LIVE.
 (Repo auth note: the creds.json hunt script grabbed the wrong key on the
 first repair — fixed by setting creds.json['github'] exactly; PAT rotation
 at engagement end still owed.)
+
+## Round 48 — 2026-12-03: Vox Nigerian-courtroom hardening — matter-anchored titles, one COURT HEARING label, named counsel attribution, "Matter adjourned to …" lines, Event-Details→Vox/Court-Mode traceability + one-click Create Matter
+
+**Objective (owner spec 2026-12-03, screenshots image_ca4c6f/image_ca4c72):** legal
+precision in court endorsements/events (no ambiguous "Adjourned — …" titles, no
+COURT/COURT HEARING label mix, no default "represented by us", readable
+adjourned dates), traceability from Event Details back to Vox / Court Mode, and
+one-click Create Matter for events dictated before a matter file was opened.
+
+**1. Legal precision — the Vox extraction/formatting layer (convex/voiceCapture.ts):**
+- `buildAnalysisPrompt` gains a COURT EVENT PRECISION block + rewritten
+  events/endorsement field instructions: MATTER-ANCHORED titles
+  "<Client/Party/Matter> — <Proceeding>" (never "Adjourned — …"), court
+  appearances typed "Court Hearing" when the firm has it, COUNSEL ATTRIBUTION
+  grounded in the dictating lawyer's actual name (`counselName` now passed
+  from `auth.user?.name` at the analysis call site — "Represented by Chigozie
+  Ubah" / "Mark Johnson for the other side", NEVER "represented by us"),
+  endorsement.parties carrying per-side counsel, and the ADJOURNED DATE LINE
+  "Matter adjourned to <Weekday, DD Month YYYY>" in notes/orders.
+- VOX surface prompts (event E.2/E.6, calendar C.2/C.4/C.7) + the endorsement
+  formatting prompt (rules 9b/9c) get the same title/attribution/adjourned
+  rules so every surface agrees with the analysis layer.
+
+**2. Legal precision — the deterministic presentation layer (NEW
+src/utils/courtEventLabels.ts, unit-tested ×32):**
+- `canonicalEventTypeName` — court aliases ("Court", "Hearing", "Trial",
+  "Arraignment"…) render as the firm's "Court Hearing" type everywhere, even
+  when a legacy "Court" row/firm type exists; exact firm types otherwise.
+- `matterAdjournedLine` — "Matter adjourned to Friday, 4 December 2026"
+  (+ "at 9:00 AM" when timed; roll-over dates rejected, never mis-announced).
+- `matterAnchoredCourtTitle`, `stripAttributionClauses` (kills
+  "(represented by us)" from party strings), `clientNamesFromEventTitle` /
+  `proceedingFromEventTitle` (legacy-title parsers),
+  `courtModeEligibility`, and `matterPrefillFromEvent` (the Create-Matter
+  prefill builder). Applied in: TriageCard (adjourned-diary button now
+  matter-anchored + adjourned line + "Court Hearing" type + provenance),
+  TeamDiscussionTab + courtModeUtils `coerceCourtEventType` (canonical court
+  mapping), `formatEndorsementText` (readable adjourned line in every
+  endorsement block), `buildOutcomePlan` (Court Mode diary events are
+  "[Matter] — [Purpose]", adjourned line + provenance, was first-line-of-body),
+  EventDetailModal badge, geminiService create_event tool description.
+
+**3. Traceability — Vox provenance persisted + rendered (schema + Event Details):**
+- `events` table (convex/schema.ts, additive optional) + CalendarEvent type +
+  the three creation paths now persist `rawTranscript`, `voxSurface`
+  (quick_capture | event | calendar | court_mode), `voxMode`,
+  `courtModeEligible`: TriageCard handleAddEvent, EventForm via a new
+  `useStreamingVox.voxProvenance()` getter, Court Mode buildOutcomePlan.
+- EventDetailModal: "VOX — CAPTURED VIA …" block with the dictated transcript
+  (scroll-bounded) + "Re-run in Vox" action (openPanel('capture')); the badge
+  shows the canonical type; "Open in Court Mode" kept for linked court events.
+
+**4. One-click Create Matter (unlinked events):**
+- EventDetailModal shows a "NO MATTER LINKED — Create Matter" card + footer
+  button when the event has no matter (Vega, non-virtual rows).
+- ModalLayer + DockedModal wire `onCreateMatter` → newMatter prefilled via
+  `matterPrefillFromEvent` (party-anchored matter title, Criminal
+  Defence/Civil Litigation heuristic, newClientName from the title parties,
+  court/judicialDivision, source-event notes + Vox transcript reference block
+  rendered inside MatterForm). After save the new matter links BACK to the
+  event automatically (matterId + matterTitle patch, non-blocking) — wired in
+  the standard branch, the Enterprise SmartMatterModal override, and
+  DockedModal. MatterForm also accepts `judicialDivision` in initialContext.
+
+**Tests (68 new/updated assertions):** NEW
+tests/unit/courtEventLabels.test.ts (32 pins: canonical label, adjourned
+line incl. roll-over rejection, title builders, party/proceeding parsers,
+prefill builder incl. Criminal/Civil classification + transcript reference);
+tests/unit/voiceCapture.test.ts +12 (COURT EVENT PRECISION block, counselName
+grounding, events/endorsement instructions, VOX event/calendar/endorsement
+surface rules, formatEndorsementText now rendering the readable adjourned
+line); tests/unit/courtModeUtils.test.ts +2 (matter-anchored Court Mode diary
+title + adjourned line + provenance + custom-purpose anchoring).
+
+**Gates (all green):** root tsc 0 errors · convex tsc 0 errors (deploy gate)
+· eslint 0 errors / 79 warnings (= HEAD's 79, ratchet held; one new raw
+<button> caught by the ui-primitives ratchet and removed, total 2169 =
+baseline) · design-tokens gate green (gray=0, rounded-xl 74/74 held) ·
+vitest **4545 passed + 1 skipped** (was 4543 — +2 net after the endorsement
+assertion update) · web build ✓ (28.6s) · `npx cap sync android` ✓.

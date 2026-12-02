@@ -9,6 +9,11 @@ import { UserAssignment } from './UserAssignment';
 import { useProduct } from '../../contexts/ProductContext';
 import { useStreamingVox } from '../../hooks/useStreamingVox';
 import { VoxTrigger } from '../vox/VoxTrigger';
+// Vox provenance round (owner spec 2026-12-03): events dictated through the
+// form's Vox trigger carry their transcript + surface forward — Event
+// Details can trace them back to Vox — and court appearances are stamped
+// Court Mode-eligible.
+import { courtModeEligibility } from '../../utils/courtEventLabels';
 
 const commonInputClass = inputModern;
 
@@ -282,6 +287,16 @@ export const EventForm: React.FC<EventFormProps> = ({ matters, users, appMode, e
             addToast('Event end time cannot be before the start time.', { type: 'info' });
             return;
         }
+        // Vox provenance (owner spec 2026-12-03): pull the raw transcript when
+        // this event's details were dictated through the Vox trigger.
+        const voxProv = eventVox.voxProvenance();
+        const voxProvenanceFields = voxProv
+            ? {
+                  rawTranscript: voxProv.rawTranscript,
+                  voxSurface: voxProv.surface,
+                  voxMode: voxProv.mode,
+              }
+            : {};
         const selectedMatter = matters.find(m => m.id === matterId);
 
         let finalDescription = description;
@@ -308,6 +323,13 @@ export const EventForm: React.FC<EventFormProps> = ({ matters, users, appMode, e
                 unit: reminderUnit
             } : undefined,
             recurrence: recurrenceEnabled ? { frequency: recurrenceFrequency, endDate: recurrenceEndDate || undefined } : undefined,
+            // Vox provenance (owner spec 2026-12-03): when the event was
+            // dictated/reformatted through the form's Vox trigger, the raw
+            // transcript + surface + mode ride along — Event Details renders
+            // them for traceability back to Vox. A court appearance is
+            // stamped Court Mode-eligible either way (matter link or not).
+            ...voxProvenanceFields,
+            courtModeEligible: courtModeEligibility(type, title, isCourtEventType ? court : undefined),
         };
 
         setIsSubmitting(true);

@@ -443,6 +443,44 @@ describe("buildOutcomePlan", () => {
     expect(diaryOff.skipReasons).toContain("diary_off");
     expect(diaryOff.matterPatch).toEqual({ nextAdjournedDate: "2026-03-16" });
   });
+
+  // ── Vox provenance round (owner spec 2026-12-03): the diary event from a
+  // dictated endorsement is matter-anchored, states the adjournment as the
+  // readable line, and carries the Vox provenance for Event Details.
+  it("builds a matter-anchored diary event title — \"[Matter] — [Purpose]\", never the endorsement body", () => {
+    const matter = makeMatter({ id: "m-own", title: "Okoro v. Eze" });
+    const plan = buildOutcomePlan(draft(), planCtx(matter));
+    expect(plan.event?.title).toBe("Okoro v. Eze — Hearing");
+    // The adjournment rides in the description as the readable line, ahead of
+    // the dictated endorsement body.
+    expect(plan.event?.description).toContain("Matter adjourned to Monday, 16 March 2026 at 9:30 AM");
+    expect(plan.event?.description).toContain(detectedText);
+    // Provenance: Event Details can trace the event back to the dictated
+    // endorsement and open Court Mode for the matter.
+    expect(plan.event?.rawTranscript).toBe(detectedText);
+    expect(plan.event?.voxSurface).toBe("court_mode");
+    expect(plan.event?.voxMode).toBe("dictate");
+    expect(plan.event?.courtModeEligible).toBe(true);
+  });
+
+  it("anchors the custom \"Other\" purpose text into the matter-anchored title", () => {
+    const matter = makeMatter({ id: "m-own", title: "Okoro v. Eze" });
+    const plan = buildOutcomePlan(
+      draft({
+        nextDate: {
+          dateISO: "2026-03-16", timeHHmm: "09:30",
+          purpose: "Other" as const, purposeOther: "Pre-trial conference",
+          source: "manual" as const,
+        },
+      }),
+      {
+        matter, events: [], viewerId: ALICE, viewerName: "Alice",
+        eventTypeNames: ["Meeting", "Hearing", "Mention"],
+        nowISO: "2026-03-10T08:00:00.000Z",
+      },
+    );
+    expect(plan.event?.title).toBe("Okoro v. Eze — Pre-trial conference");
+  });
 });
 
 describe("ROUND 22 — the Nigerian file-jacket endorsement", () => {

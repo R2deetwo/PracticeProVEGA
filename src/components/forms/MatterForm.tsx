@@ -381,6 +381,10 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
                 setIsLitigation(true);
             }
             if (context.court) setCourt(context.court);
+            // Vox provenance round (owner spec 2026-12-03): Create Matter
+            // prefill from an unlinked court event also carries the judicial
+            // division when the event recorded one.
+            if (context.judicialDivision) setJudicialDivision(context.judicialDivision);
             if (context.presidingJudge) setPresidingJudge(context.presidingJudge);
             if (context.rcNumber) setRcNumber(context.rcNumber);
             if (context.propertyValue) {
@@ -1018,6 +1022,20 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
 
     return (
         <form onSubmit={handleSubmit} className="flex flex-col h-full">
+            {/* ── SOURCE EVENT CONTEXT (Vox provenance round, owner spec
+                2026-12-03): a matter created from an unlinked calendar event
+                (Create Matter in Event Details) opens pre-filled — this block
+                shows the notes / Vox transcript reference the prefill came
+                from, so the lawyer can see exactly what was dictated before
+                filing the matter. */}
+            {initialContext?.fromEvent?.description && (
+                <div className="mb-3 p-3 rounded-lg border border-primary-100 dark:border-primary-900/40 bg-primary-50/50 dark:bg-primary-900/10">
+                    <p className="text-2xs font-black uppercase tracking-widest text-primary-700 dark:text-primary-300 flex items-center gap-1.5">
+                        Prefilled from calendar event{initialContext?.fromEvent?.title ? ` — “${initialContext.fromEvent.title}”` : ''}
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1.5 whitespace-pre-line leading-relaxed max-h-32 overflow-y-auto">{initialContext.fromEvent.description}</p>
+                </div>
+            )}
             {/* 2. SCROLLABLE FORM BODY — only this section scrolls.
                 flex-1 + min-h-0 + overflow-y-auto makes it the scroll
                 container. The footer below is a flex-shrink-0 sibling

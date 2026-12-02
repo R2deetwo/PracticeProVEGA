@@ -488,6 +488,18 @@ export interface CustomEventType { id: string; firmId: string; name: string; col
 export interface CalendarEvent {
     id: string; firmId: string; title: string; description?: string; matterTitle?: string; type: string; date: string; endDate?: string; matterId?: string; status: EventStatus; court?: string; judicialDivision?: string; assignedUsers?: string[]; reminder?: { value: number; unit: 'minutes' | 'hours' | 'days'; }; recurrence?: { frequency: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'biannually' | 'yearly'; endDate?: string; }; originalId?: string; created_by?: string;
     createdAt?: string;
+    /** Vox provenance (owner spec 2026-12-03): the raw dictated transcript
+     * the event was extracted from — Event Details renders it so the lawyer
+     * can trace back to Vox and re-run extraction. */
+    rawTranscript?: string | null;
+    /** Which Vox surface created the event ('quick_capture' | 'event' |
+     * 'calendar' …). */
+    voxSurface?: string | null;
+    /** 'dictate' | 'append' | 'reformat' — the Vox mode used. */
+    voxMode?: string | null;
+    /** True when the event is a court appearance that can open Court Mode
+     * for its matter. */
+    courtModeEligible?: boolean | null;
 }
 export interface InvoiceLineItem { id: string; description: string; hours: number; rate: number; total: number; timeEntryId?: string; expenseId?: string; }
 export interface Invoice extends FinancialLifecycleFields { id: string; firmId: string; invoiceNumber: string; client: { id: string; name: string; }; matter: { id: string; title: string; }; /** K-4: originating business operation — 'legal' | 'property'. Absent on legacy rows: classified at read time (utils/invoiceOrigin.ts). */ product?: string; lineItems: InvoiceLineItem[]; status: InvoiceStatus; issueDate: string; dueDate: string; paidDate?: string; /** The firm's payment account shown on the invoice. OPTIONAL since 2026-11-24: invoices generated when the firm has not configured ANY bank account carry no payment details (renderers skip the block) instead of a fake account. */ paymentDetails?: BankAccount; subTotal: number; taxAmount: number; total_amount?: number; provider?: 'manual' | 'paystack'; providerReference?: string; paymentMethod?: string; /** V2 tax contract: percent semantics (7.5 = 7.5%). taxApplicable=false is a non-taxable supply; taxRate=0 is explicit zero-rating. */ taxApplicable?: boolean; taxRate?: number; withholdingApplicable?: boolean; withholdingRate?: number; withholdingAmount?: number; netReceivable?: number; /** V2: payments recorded through the audited lifecycle (outstanding = total_amount − amountPaid). */ amountPaid?: number; }

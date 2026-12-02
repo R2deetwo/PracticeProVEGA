@@ -142,6 +142,11 @@ export interface StreamingVox {
   retry: () => void;
   /** Swap the field between the polished text and the raw transcript. */
   revert: () => void;
+  /** Vox provenance (owner spec 2026-12-03): the raw transcript behind the
+   * field's current text + the surface/mode that produced it — the SAVE path
+   * persists it on the created record (events carry it into Event Details).
+   * Null when no dictation landed on this surface. */
+  voxProvenance: () => { rawTranscript: string; surface: string; mode: string } | null;
 }
 
 /** Join two text pieces with clean spacing. */
@@ -714,6 +719,20 @@ export function useStreamingVox({
     onTextRef.current(next);
   }, []);
 
+  /** Vox provenance (owner spec 2026-12-03): the raw transcript behind the
+   * field's current text, plus the surface/mode that produced it — the save
+   * path persists it on the created record (events → Event Details). Null
+   * when no dictation/reformat ever landed on this surface. */
+  const voxProvenance = useCallback(() => {
+    const raw = (rawSnapshotRef.current || '').trim();
+    if (!raw && !formattedSnapshotRef.current.trim()) return null;
+    return {
+      rawTranscript: raw,
+      surface: surfaceRef.current,
+      mode: modeRef.current,
+    };
+  }, []);
+
   // A1 hygiene: release the mic silently if the surface unmounts mid-take.
   useEffect(
     () => () => {
@@ -742,5 +761,6 @@ export function useStreamingVox({
     reformat,
     retry,
     revert,
+    voxProvenance,
   };
 }

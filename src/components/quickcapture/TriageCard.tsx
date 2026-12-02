@@ -83,6 +83,17 @@ import {
   isMultiSpeakerSet,
   type SpeakerTurnSet,
 } from "../../services/voice/draftUtils";
+// Vox provenance round (owner spec 2026-12-03): matter-anchored adjourned
+// titles, the "Matter adjourned to …" line, canonical COURT HEARING type and
+// event provenance fields — all deterministic, shared with Event Details.
+import {
+  canonicalEventTypeName,
+  courtModeEligibility,
+  isCourtTypeName,
+  matterAdjournedLine,
+  matterAnchoredCourtTitle,
+  stripAttributionClauses,
+} from "../../utils/courtEventLabels";
 // VOICE → DRAFTPRO PIPELINE (owner spec 2026-11-19): the Drafting Blueprint
 // card — deterministic taxonomy + assembly replace the old free-text brief.
 import { DOCUMENT_TYPE_LABELS, DOCUMENT_TYPES } from "../../legal/drafting/documentTypes";
@@ -165,15 +176,27 @@ const DateDots: React.FC<{
   );
 };
 
-/** Coerce an LLM-extracted event type to a type the firm actually has. */
+/** Coerce an LLM-extracted event type to a type the firm actually has.
+ * Court appearances additionally canonicalize to the firm's "Court
+ * Hearing" type (owner spec 2026-12-03) — a court event is never saved as a
+ * bare "Court" type when "Court Hearing" exists, so badges can't mix. */
 function coerceEventType(type: string | undefined, eventTypeNames: string[]): string {
   if (!type) return eventTypeNames[0] || "Meeting";
   const exact = eventTypeNames.find((t) => t.toLowerCase() === type.toLowerCase());
-  if (exact) return exact;
+  if (exact) {
+    // A firm type that IS a court alias still prefers the canonical label.
+    return canonicalEventTypeName(exact, eventTypeNames.map((name) => ({ name })));
+  }
+  if (isCourtTypeName(type)) {
+    // Court alias that isn't an exact firm type → the canonical court type.
+    const canonical = canonicalEventTypeName(type, eventTypeNames.map((name) => ({ name })));
+    if (canonical !== type) return canonical;
+  }
   const partial = eventTypeNames.find(
     (t) => t.toLowerCase().includes(type.toLowerCase()) || type.toLowerCase().includes(t.toLowerCase())
   );
-  return partial || eventTypeNames[0] || "Meeting";
+  if (partial) return canonicalEventTypeName(partial, eventTypeNames.map((name) => ({ name })));
+  return eventTypeNames[0] || "Meeting";
 }
 
 /** Tomorrow's date (local) as YYYY-MM-DD — the quick-schedule default. */
@@ -513,6 +536,10 @@ export const TriageCard: React.FC<TriageCardProps> = ({
     time: string;
     location?: string;
     note?: string;
+    /** Vox provenance (owner spec 2026-12-03): the raw dictated transcript
+     * the entry came from — persisted on the event so Event Details can
+     * trace it back to Vox. */
+    rawTranscript?: string | null;
   }): Promise<boolean> => {
     if (!draft.title?.trim() || !draft.dateISO) {
       addToast("Pick a date for the entry first.", { type: "info" });
@@ -527,6 +554,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
       return false;
     }
     try {
+      const coercedType = coerceEventType(draft.type, eventTypeNames);
       const created: any = await actions.addItem(
         "events",
         {
@@ -536,7 +564,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
           // dump. eventDescriptionFrom prefers the (inline-edited) note and
           // falls back to the meta-stripped draft.
           description: eventDescriptionFrom(draft.note, displayText),
-          type: coerceEventType(draft.type, eventTypeNames),
+          type: coercedType,
           date: date.toISOString(),
           endDate: new Date(date.getTime() + 60 * 60 * 1000).toISOString(),
           matterId: selectedMatterId || undefined,
@@ -544,6 +572,14 @@ export const TriageCard: React.FC<TriageCardProps> = ({
           status: "Active",
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
+          // Vox provenance (owner spec 2026-12-03): every quick-capture
+          // diary entry carries where it came from — the raw transcript,
+          // the Vox surface, the mode — so Event Details can trace back to
+          // Vox, re-run extraction, and open Court Mode for the matter.
+          rawTranscript: draft.rawTranscript ?? (verbatimText || null),
+          voxSurface: "quick_capture",
+          voxMode: "dictate",
+          courtModeEligible: courtModeEligibility(coercedType, draft.title, draft.location),
         },
         draft.title || "Calendar entry"
       );
@@ -2169,15 +2205,45 @@ export const TriageCard: React.FC<TriageCardProps> = ({
               icon={adjournedAdded ? CheckIcon : CalendarIcon}
               disabled={adjournedAdded}
               onClick={async () => {
+                // MATTER-ANCHORED TITLE (owner spec 2026-12-03): the adjourned
+                // diary entry leads with the matter/client identity, then the
+                // proceeding — the matched matter's title when one is
+                // selected, else the endorsement parties (attribution
+                // parentheticals stripped), else the suit number. NEVER the
+                // old "Adjourned — <parties>" title that made distinct
+                // matters impossible to tell apart on the calendar.
+                const matchedMatter = matters.find((m) => m.id === selectedMatterId);
+                const adjournedTitle =
+                  matterAnchoredCourtTitle(
+                    matchedMatter?.title ||
+                      stripAttributionClauses(endorsement.parties) ||
+                      endorsement.suitNumber ||
+                      "Matter",
+                    "Adjourned Hearing",
+                  ) || "Matter — Adjourned Hearing";
+                // The adjournment itself is stated in the notes as a clear,
+                // human-readable line (deterministically formatted) ahead of
+                // the formal endorsement block.
+                const adjournedLine = matterAdjournedLine(
+                  endorsement.nextAdjournedDate!,
+                  endorsement.nextAdjournedTime || null,
+                );
+                const adjournedNote = [
+                  adjournedLine,
+                  formatEndorsementText(endorsement).slice(0, 600),
+                ]
+                  .filter(Boolean)
+                  .join("\n\n");
                 const ok = await handleAddEvent({
-                  title: `Adjourned — ${endorsement.suitNumber || endorsement.parties || "matter"}`,
-                  type: "Mention",
+                  title: adjournedTitle,
+                  type: "Court Hearing",
                   dateISO: endorsement.nextAdjournedDate!,
                   time: endorsement.nextAdjournedTime || "09:00",
                   location: endorsement.court,
-                  // Concise Notes field for the diary entry (§A): the formal
-                  // endorsement block, not the raw transcript.
-                  note: formatEndorsementText(endorsement).slice(0, 600) || undefined,
+                  // Concise Notes field for the diary entry (§A): the
+                  // readable adjournment line + the formal endorsement
+                  // block, not the raw transcript.
+                  note: adjournedNote || undefined,
                 });
                 if (ok) setAdjournedAdded(true);
               }}

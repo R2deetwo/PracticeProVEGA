@@ -3,6 +3,15 @@ import { extractNewClipText, joinDraftText } from "../../services/voice/draftUti
 import { extractDatedMention, formatDatedMention, endorsementTitleFrom } from "../../utils/endorsementDateParser";
 import { isPublicHoliday, isWeekend } from "../../utils/courtCalculator";
 import { expandRecurringEvents, parseDateString } from "../../utils/calendarUtils";
+// Vox provenance round (owner spec 2026-12-03): matter-anchored titles, the
+// readable adjourned line and the canonical court type for Court Mode diary
+// events — the deterministic layer agrees with the Vox extraction prompts.
+import {
+  canonicalEventTypeName,
+  isCourtTypeName,
+  matterAdjournedLine,
+  matterAnchoredCourtTitle,
+} from "../../utils/courtEventLabels";
 
 export interface CourtHearing {
   id: string;
@@ -813,22 +822,29 @@ export interface OutcomePlan {
 
 /** Mirrors TeamDiscussionTab's private coerceEventType (exact → partial →
  * keyword fallbacks → first). Round 21: the new long purposes and the
- * custom "Other" text fall back through their practice keywords. */
+ * custom "Other" text fall back through their practice keywords. Vox
+ * provenance round (owner spec 2026-12-03): a court alias canonicalizes to
+ * the firm's "Court Hearing" type when one exists — Court Mode diary events
+ * carry the same one label as every other surface. */
 function coerceCourtEventType(purpose: string, eventTypeNames: string[]): string {
   if (!purpose) return eventTypeNames[0] || "Meeting";
   const needle = purpose.toLowerCase();
   const exact = eventTypeNames.find((name) => name.toLowerCase() === needle);
-  if (exact) return exact;
+  if (exact) return canonicalEventTypeName(exact, eventTypeNames.map((name) => ({ name })));
+  if (isCourtTypeName(purpose)) {
+    const canonical = canonicalEventTypeName(purpose, eventTypeNames.map((name) => ({ name })));
+    if (canonical !== purpose) return canonical;
+  }
   const partial = eventTypeNames.find(
     (name) => name.toLowerCase().includes(needle) || needle.includes(name.toLowerCase()),
   );
-  if (partial) return partial;
+  if (partial) return canonicalEventTypeName(partial, eventTypeNames.map((name) => ({ name })));
   const fallbacks = PURPOSE_EVENT_TYPE_FALLBACKS[purpose as HearingPurpose] || [];
   for (const keyword of fallbacks) {
     const hit = eventTypeNames.find(
       (name) => name.toLowerCase().includes(keyword.toLowerCase()),
     );
-    if (hit) return hit;
+    if (hit) return canonicalEventTypeName(hit, eventTypeNames.map((name) => ({ name })));
   }
   return eventTypeNames[0] || "Meeting";
 }
@@ -909,9 +925,20 @@ export function buildOutcomePlan(
       const end = new Date(start.getTime() + 60 * 60 * 1000);
       const assignedUsers =
         (matter.assignedUsers || []).length > 0 ? matter.assignedUsers : [ctx.viewerId];
+      // Vox provenance round (owner spec 2026-12-03): the diary event is
+      // MATTER-ANCHORED — "[Matter] — [Purpose]" ("Okoro v. Eze — Hearing"),
+      // never the first line of the endorsement body; the adjournment itself
+      // is stated in the description as the readable line; and the event
+      // carries its Vox provenance (Court Mode dictated the endorsement) so
+      // Event Details can trace it back.
+      const purposeLabel =
+        nextDate.purpose === "Other" && nextDate.purposeOther?.trim()
+          ? nextDate.purposeOther.trim()
+          : nextDate.purpose;
+      const adjournedLine = matterAdjournedLine(nextDate.dateISO, nextDate.timeHHmm);
       event = {
-        title: endorsementTitleFrom(text),
-        description: text,
+        title: matterAnchoredCourtTitle(matter.title, purposeLabel) || endorsementTitleFrom(text),
+        description: adjournedLine ? `${adjournedLine}\n\n${text}` : text,
         matterTitle: matter.title,
         // "Other" carries the lawyer's own purpose text (Round 21).
         type: coerceCourtEventType(
@@ -929,6 +956,11 @@ export function buildOutcomePlan(
         court: matter.court,
         judicialDivision: matter.judicialDivision,
         assignedUsers,
+        // Vox provenance: the dictated endorsement is the transcript.
+        rawTranscript: text,
+        voxSurface: "court_mode",
+        voxMode: "dictate",
+        courtModeEligible: true,
       };
     }
   }

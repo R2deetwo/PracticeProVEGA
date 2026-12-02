@@ -40,6 +40,9 @@ import { resolveAuthThemeId, AUTH_THEMES } from '../../components/auth/authTheme
 import { lazyWithReload } from '../../utils/lazyWithReload';
 import { expandRecurringEvents, parseDateString, computeAtriumVirtualEvents } from '../../utils/calendarUtils';
 import { dismissVirtualEvent } from '../../utils/virtualEventDismissals';
+// Vox provenance round (owner spec 2026-12-03): one-click Create Matter from
+// an unlinked court event — the prefill builder + the link-back after save.
+import { matterPrefillFromEvent } from '../../utils/courtEventLabels';
 import { Skeleton } from '../../components/ui/Skeleton';
 // AUTH MODALS ARE EAGER (2026-11-25 login-speed fix): Login and Signup are
 // the FIRST interaction on every public surface ("Log In" on /vega, "Get
@@ -405,11 +408,39 @@ export const ModalLayer: React.FC = () => {
         // For newMatter the Enterprise branch is intercepted earlier (see the
         // Enterprise override below) — only non-Enterprise reaches here.
         const matterToEdit = modal === 'editMatter' ? matterState.matters.find(m => m.id === editingId) : undefined;
+        // Vox provenance round (owner spec 2026-12-03): a matter created from
+        // an unlinked calendar event (Create Matter in Event Details) is
+        // linked BACK to that event automatically — matterId + matterTitle
+        // land on the event row the moment the matter saves. Non-blocking:
+        // the matter is saved either way; only the link can fail.
+        const handleAddMatterWithLinkBack = async (matterData: any, clientToCreate: any) => {
+          const res = await dataHandlers.onAddMatter(matterData, clientToCreate);
+          const newMatter = res as any;
+          const linkBackToEventId = modalContext?.linkBackToEventId;
+          if (newMatter?.id && linkBackToEventId) {
+            try {
+              const sourceEvent = executionState.events.find(e => e.id === linkBackToEventId);
+              if (sourceEvent) {
+                await dataHandlers.updateItem('events', {
+                  ...sourceEvent,
+                  matterId: newMatter.id,
+                  matterTitle: newMatter.title || matterData?.title,
+                  updatedAt: new Date().toISOString(),
+                }, 'Matter Link');
+                addToast(`Matter linked back to the calendar event — "${newMatter.title || matterData?.title}".`, { type: 'success' });
+              }
+            } catch (linkErr: any) {
+              console.warn('[ModalLayer] event link-back failed (matter is saved):', linkErr?.message || linkErr);
+              addToast('Matter created, but linking it back to the event failed — link it from the event later.', { type: 'warning', duration: 6000 });
+            }
+          }
+          return res;
+        };
         return (
           <Suspense fallback={<ModalSkeleton />}>
             <MatterForm
               matters={matterState.matters} users={coreState.users} contacts={matterState.contacts} workflows={executionState.workflows}
-              onAddMatter={dataHandlers.onAddMatter} onUpdateMatter={dataHandlers.handleUpdateMatter}
+              onAddMatter={modalContext?.linkBackToEventId ? handleAddMatterWithLinkBack : dataHandlers.onAddMatter} onUpdateMatter={dataHandlers.handleUpdateMatter}
               onClose={closeModal} matterToEdit={matterToEdit} currentUser={currentUser!} appMode={appMode}
               handleAddWorkflow={executionActions.handleAddWorkflow} handleAddWorkflowSubCategory={() => {}}
               onNavigate={navigateTo} initialContext={modalContext}
@@ -667,6 +698,27 @@ export const ModalLayer: React.FC = () => {
               setHighlightTarget({ view: 'calendar', filter: { id: eventId }, color: 'red' });
               closeModal();
               navigateTo('calendar', null, { date });
+            }}
+            // Vox provenance round (owner spec 2026-12-03): one-click Create
+            // Matter for an event dictated before a matter file was opened —
+            // the New Matter form opens pre-populated from the event (party
+            // names, matter title/type, court/division, notes/transcript
+            // reference) and the created matter links back to this event.
+            onCreateMatter={(ev) => {
+              const prefill = matterPrefillFromEvent(ev);
+              closeModal();
+              setTimeout(() => openModal('newMatter', null, {
+                title: prefill.title,
+                matterType: prefill.matterType,
+                newClientName: prefill.newClientName,
+                court: prefill.court,
+                judicialDivision: prefill.judicialDivision,
+                fromEvent: {
+                  title: prefill.sourceEventTitle,
+                  description: prefill.description,
+                },
+                linkBackToEventId: prefill.linkBackToEventId,
+              }), 100);
             }}
             openedFrom={modalContext?.openedFrom}
           />;
@@ -1002,6 +1054,28 @@ export const ModalLayer: React.FC = () => {
             currentUser={currentUser!}
             onAddMatter={async (matter, client) => {
               const res = await dataHandlers.onAddMatter(matter, client);
+              // Vox provenance round (owner spec 2026-12-03): link the new
+              // matter back to its source calendar event (Create Matter from
+              // Event Details) — same contract as the standard MatterForm
+              // branch above. Non-blocking: the matter is saved either way.
+              const newMatter = res as any;
+              const linkBackToEventId = modalContext?.linkBackToEventId;
+              if (newMatter?.id && linkBackToEventId) {
+                try {
+                  const sourceEvent = executionState.events.find(e => e.id === linkBackToEventId);
+                  if (sourceEvent) {
+                    await dataHandlers.updateItem('events', {
+                      ...sourceEvent,
+                      matterId: newMatter.id,
+                      matterTitle: newMatter.title || matter?.title,
+                      updatedAt: new Date().toISOString(),
+                    }, 'Matter Link');
+                    addToast(`Matter linked back to the calendar event — "${newMatter.title || matter?.title}".`, { type: 'success' });
+                  }
+                } catch (linkErr: any) {
+                  console.warn('[ModalLayer] event link-back failed (matter is saved):', linkErr?.message || linkErr);
+                }
+              }
               if (res) {
                 navigateTo('matterDetail', res, { initialTab: 'intake' });
               }

@@ -618,6 +618,16 @@ export default defineSchema({
     created_by: nullableString,
     createdAt: nullableString,
     updatedAt: nullableString,
+    // ── Vox provenance (owner spec 2026-12-03, Nigerian courtroom hardening).
+    // All optional/additive — legacy rows simply carry no provenance. The
+    // raw transcript the event was dictated from, which Vox surface created
+    // it, the Vox mode, and whether the event is Court Mode-eligible (a
+    // court appearance that can open the ALOA Court Mode diary for its
+    // matter). Event Details renders the traceability block from these.
+    rawTranscript: v.optional(v.string()),
+    voxSurface: v.optional(v.string()),
+    voxMode: v.optional(v.string()),
+    courtModeEligible: v.optional(v.boolean()),
   }).index("by_firm", ["firmId"]).index("by_matter", ["matterId"]),
 
   timeEntries: defineTable({

@@ -17,6 +17,9 @@ import {
     endorsementSittingDayKey,
     formatEndorsementJacket,
 } from '../aloa/courtModeUtils';
+// Vox provenance round (owner spec 2026-12-03): court appearances
+// canonicalize to the firm's "Court Hearing" type — never a bare "Court".
+import { canonicalEventTypeName, isCourtTypeName } from '../../utils/courtEventLabels';
 import { Button, Input } from '../ui';
 
 /** Notes authored elsewhere (DraftPro, ALOA drafts) can carry rich HTML.
@@ -25,15 +28,21 @@ const looksLikeHtml = (s: string) =>
     /<\/(p|h[1-6]|ol|ul|li|strong|em|b|i|div|blockquote|table)\s*>|<br\s*\/?>/i.test(s || '');
 
 /** Coerce a spoken/event type against the firm's real event-type names —
- * same rules as TriageCard's identical helper. */
+ * same rules as TriageCard's identical helper (court aliases additionally
+ * canonicalize to the firm's "Court Hearing" type, owner spec 2026-12-03). */
 function coerceEventType(type: string | undefined, eventTypeNames: string[]): string {
     if (!type) return eventTypeNames[0] || 'Meeting';
     const exact = eventTypeNames.find((t) => t.toLowerCase() === type.toLowerCase());
-    if (exact) return exact;
+    if (exact) return canonicalEventTypeName(exact, eventTypeNames.map((name) => ({ name })));
+    if (isCourtTypeName(type)) {
+        const canonical = canonicalEventTypeName(type, eventTypeNames.map((name) => ({ name })));
+        if (canonical !== type) return canonical;
+    }
     const partial = eventTypeNames.find(
         (t) => t.toLowerCase().includes(type.toLowerCase()) || type.toLowerCase().includes(t.toLowerCase())
     );
-    return partial || eventTypeNames[0] || 'Meeting';
+    if (partial) return canonicalEventTypeName(partial, eventTypeNames.map((name) => ({ name })));
+    return eventTypeNames[0] || 'Meeting';
 }
 
 /** Local YYYY-MM-DD for an <Input type="date"> value (today by default). */

@@ -796,6 +796,10 @@ export function buildAnalysisPrompt(opts: {
   openTasks?: AnalysisOpenTaskRow[];
   snippets?: { trigger: string; content: string }[];
   dictionaryTerms?: string[];
+  /** The dictating lawyer's own name (Vox provenance round, owner spec
+   * 2026-12-03) — grounds counsel attribution so representation is never
+   * defaulted to "us". Optional for older tests. */
+  counselName?: string | null;
 }): string {
   const dirLine = (m: AnalysisMatterRow) => {
     const bits: string[] = [m.title || "(untitled)"];
@@ -854,6 +858,11 @@ OPEN TASKS & REMINDERS (the lawyer may report one of these DONE — match, do no
 ${taskDir || "(no open tasks)"}
 
 THE FIRM'S EVENT TYPES: ${types}
+COURT EVENT PRECISION (Nigerian litigation practice — Vox provenance round, owner spec 2026-12-03):
+- MATTER-ANCHORED TITLES: a court/hearing event title leads with the matter identity, then the proceeding — "<Client / Party / Matter Name> — <Proceeding>" (e.g. "Femi Owolabi & Rashid — Arraignment", "Mrs. Tunde Adeyemi — Motion"). NEVER a vague "Adjourned — ..." title: the adjournment is stated in the event "note", never the title. When a matter in the directory was matched, use ITS client/party name in the title. When no matter matched, use the parties the lawyer actually named.
+- COURT APPEARANCE TYPE: every court event (arraignment, hearing, mention, trial, ruling, motion, adjourned date) uses the firm's "Court Hearing" event type when that type exists — never a bare "Court" type.
+- COUNSEL ATTRIBUTION: NEVER default to "represented by us" / "we" for representation. The dictating lawyer${opts.counselName ? ` (${opts.counselName})` : ""} is the sole assigned counsel unless the note explicitly indicates a multi-counsel team ("we", "our team", several named lawyers). Attribute representation to the actual counsel name — "Represented by ${opts.counselName || "the dictating counsel"}" or "Counsel for Defendants: ${opts.counselName || "the dictating counsel"}" — and name opposing counsel exactly as spoken ("Mark Johnson for the other side"). Distinguish sides explicitly (Defendants / Prosecution / Claimant / Respondent / Applicant).
+- ADJOURNED DATE LINE: whenever an adjourned date was spoken or derived, the event "note" (and the endorsement block) carries a clear human-readable line "Matter adjourned to <Weekday, DD Month YYYY>" resolved from TODAY (e.g. "Matter adjourned to Friday, 4 December 2026") alongside the orders/proceedings.
 ${dictLine ? `\nSPELLING HINTS — spell these names/terms exactly as written when they appear: ${dictLine}` : ""}${snippetLines ? `\nSPOKEN SNIPPETS — if the speaker says a trigger phrase, replace it with its text in formatted outputs:\n${snippetLines}` : ""}
 
 EXTRACT — all that apply:
@@ -866,9 +875,9 @@ EXTRACT — all that apply:
 3. "intent": the PRIMARY purpose — "case_note", "schedule", "question", or "share". A note about a matter that ALSO contains dates is still "case_note" (the events ride along). A NEW client instruction with no matching matter is "case_note" with a "newMatter" proposal. A note with NO matter relevance (chambers admin) is "schedule" or "share" with events and NO matter. When "mode" is "query_only", "intent" MUST be "question".
 4. "matterMatches": rank the firm's matters this note is about — SEMANTIC fuzzy matching, not exact strings. Match client names, party names, suit numbers, and INFORMAL references ("the Chukwu file" → the matter with party Chukwu; "the Lekki land case" → the land matter in Lekki). Return the top 3 max, each {"matterId": <exact id from the directory>, "confidence": 0.0-1.0, "reason": "<why, ≤12 words>"}. Only include matches with confidence ≥ 0.3. If no existing matter is being discussed, return [].
 5. "matterCandidates": the EXACT word(s) the speaker used to refer to the matter/client (verbatim from the note; may be informal).
-6. "events": EVERY date, deadline, court event, or implied follow-up task — including ones without an explicit date word ("follow up with registry" is a task) and STANDALONE chambers/admin tasks with no matter. ONLY valid when "mode" is "mutation_action" or "hybrid" AND each event carries an actionable subject — NEVER create an event from a pure lookup question, and NEVER from a bare date mention. Each: {"title": "<short calendar title>", "type": "<one of: ${types}>", "dateISO": "YYYY-MM-DD resolved from TODAY (empty string if truly no date was spoken)", "time": "HH:MM 24h", "timeEstimated": true|false, "location": "<court/place if mentioned, else empty>", "note": "<CONCISE ACTION SUMMARY for this diary entry's Notes field — what the lawyer must DO, stripped of meta-speech; 1-2 sentences; if THIS entry involves multiple distinct checks/tasks, format them as '- ' bullet lines>"}. TIME RULES: if a specific clock time was spoken use it (timeEstimated false); if only a part of day was spoken use 09:00 for morning, 14:00 for afternoon, 17:00 for evening; if NO time was spoken use 09:00 — in all default cases set timeEstimated true.
+6. "events": EVERY date, deadline, court event, or implied follow-up task — including ones without an explicit date word ("follow up with registry" is a task) and STANDALONE chambers/admin tasks with no matter. ONLY valid when "mode" is "mutation_action" or "hybrid" AND each event carries an actionable subject — NEVER create an event from a pure lookup question, and NEVER from a bare date mention. Each: {"title": "<MATTER-ANCHORED short calendar title — '<Client / Party / Matter Name> — <Proceeding>' per the COURT EVENT PRECISION rules; never 'Adjourned — ...'>", "type": "<one of: ${types}> — a court appearance is 'Court Hearing' when that firm type exists", "dateISO": "YYYY-MM-DD resolved from TODAY (empty string if truly no date was spoken)", "time": "HH:MM 24h", "timeEstimated": true|false, "location": "<court/place if mentioned, else empty>", "note": "<CONCISE ACTION SUMMARY for this diary entry's Notes field — what the lawyer must DO, stripped of meta-speech; 1-2 sentences; if THIS entry involves multiple distinct checks/tasks, format them as '- ' bullet lines; when the entry is an adjourned date, include the line 'Matter adjourned to <Weekday, DD Month YYYY>'>"}. TIME RULES: if a specific clock time was spoken use it (timeEstimated false); if only a part of day was spoken use 09:00 for morning, 14:00 for afternoon, 17:00 for evening; if NO time was spoken use 09:00 — in all default cases set timeEstimated true.
 7. "isDiaryTask": true if the note contains any task, follow-up, check, or deadline the lawyer must act on (with or without a date).
-8. "endorsement": if courtroom proceedings were dictated (court session, orders, adjournment), extract {"court": "", "suitNumber": "", "parties": "", "judge": "", "orders": ["<each order/holding, one line>"], "nextAdjournedDate": "YYYY-MM-DD or empty", "nextAdjournedTime": "HH:MM or empty"}; otherwise null.
+8. "endorsement": if courtroom proceedings were dictated (court session, orders, adjournment), extract {"court": "", "suitNumber": "", "parties": "<each side with its counsel named per the COURT EVENT PRECISION attribution rule — e.g. 'Defendants (Counsel: ${opts.counselName || "the dictating counsel"}) / Prosecution (Counsel: Mark Johnson)'; NEVER 'represented by us' — the default is the actual counsel name>", "judge": "", "orders": ["<each order/holding, one line>"], "nextAdjournedDate": "YYYY-MM-DD or empty", "nextAdjournedTime": "HH:MM or empty"}; otherwise null.
 9. "isQuestion": true only if the lawyer is ASKING for information; "questionText": the question in their words.
 10. "caseNoteText": the note body formatted for saving as a CASE NOTE (see FORMATTING RULES below).
 11. "clientUpdateText": if the note is clearly meant to be communicated to a client ("tell the client…", "update Mrs Tunde that…") OR reads like a client update, draft a warm, clear, plain-English message a lawyer could send as-is (no legalese clutter, no meta-speech); otherwise empty string.
@@ -886,8 +895,8 @@ FORMATTING RULES — strip meta-speech and adapt the format to the destination (
 - INSTRUCTIONS ARE NEVER DROPPED: a client instruction the lawyer relays ("client wants to file a divorce petition", "she instructed me to write the bank") is a FIRST-CLASS fact of the note — it must appear in the caseNoteText (and the summary when it is the note's point), and imply its Action/diary follow-up. Never reduce an explicit instruction to a vague "wants assistance".
 - CODE-SWITCHING: normalise casual Nigerian Pidgin phrasing into crisp professional English in formatted outputs ("make I follow up with registrar for Ikeja before court sit" → "Follow up with the Registrar at Ikeja High Court before court sitting") while keeping every fact identical. Names of people, places and courts must be spelled correctly (Ikeja High Court, not "Ikeja High Cot").
 - REGISTER SHIFTING by destination: COURT ENDORSEMENTS strict formal Nigerian legal register (the structured fields); CLIENT UPDATES warm, clear, plain English without legalese clutter; DIARY/CALENDAR entries ultra-concise actionable summaries (1 line or tight bullets) with zero conversational filler; CASE/ATTENDANCE NOTES clean paragraphs for narrative, switching to '- ' bullets when the dictation contains 3+ distinct action items, findings, documents or multi-part steps.
-- DIARY EVENT NOTE (each event's "note"): a CONCISE ACTION SUMMARY, never the whole transcript — e.g. "Visit the court registry to confirm the next adjourned date on the Sino Truck file." Bullets only when that one entry carries several distinct checks.
-- ENDORSEMENT: when courtroom proceedings were dictated, fill the structured "endorsement" fields faithfully (Matter/Suit No, Coram, Parties, Proceedings/Orders, Next Adjourned Date) — the app renders the formal block itself.
+- DIARY EVENT NOTE (each event's "note"): a CONCISE ACTION SUMMARY, never the whole transcript — e.g. "Visit the court registry to confirm the next adjourned date on the Sino Truck file." Bullets only when that one entry carries several distinct checks. An ADJOURNED-DATE entry states the adjournment explicitly as a readable line — "Matter adjourned to Friday, 4 December 2026" (weekday + date resolved from TODAY) — plus what the matter is; the TITLE stays matter-anchored ("Femi Owolabi & Rashid — Adjourned Hearing"), never "Adjourned — ...". Counsel/party references follow the COURT EVENT PRECISION attribution rule: real counsel names, named opposing counsel, explicit sides — never "represented by us".
+- ENDORSEMENT: when courtroom proceedings were dictated, fill the structured "endorsement" fields faithfully (Matter/Suit No, Coram, Parties, Proceedings/Orders, Next Adjourned Date) — the app renders the formal block itself. Parties: each side named with its counsel per the COURT EVENT PRECISION attribution rule (actual counsel name by default; opposing counsel exactly as spoken; NEVER "represented by us").
 - SNIPPETS: expand any spoken snippet trigger into its full text inside caseNoteText/draft briefs (never inside verbatim-style fields).
 - FINANCIAL AMOUNTS: parse spoken amounts into plain naira numbers ("18 million naira" → 18000000; "₦4.5 million" → 4500000; "14,500 naira" → 14500).
 
@@ -2113,6 +2122,10 @@ export const finalizeCapture = action({
               openTasks,
               snippets,
               dictionaryTerms,
+              // Vox provenance round (owner spec 2026-12-03): the dictating
+              // lawyer's own name grounds counsel attribution — representation
+              // is attributed to the actual counsel, never defaulted to "us".
+              counselName: auth.user?.name || null,
             }) + `\n\nTHE VOICE NOTE TRANSCRIPT:\n"""${verbatim.slice(0, MAX_TRANSCRIPT_CHARS)}"""`,
           // Bumped again for the Wispr-Flow upgrade (2026-11-19): the
           // envelope now also carries workspace proposals + a draft brief.
@@ -3150,6 +3163,8 @@ RULES:
 7. The MATTER CONTEXT (title / suit number), when supplied, is reference only — use it to avoid mangling a name or suit number it happens to contain; never copy anything from it into the endorsement.
 8. Structure only what was said: short paragraphs; "- " bullets only when the lawyer listed distinct items; a numbered list only when they enumerated steps in order.
 9. STANDARD COURTROOM ENDORSEMENT SEQUENCE: whatever order the facts were dictated in, present them in the standard Nigerian endorsement order — (i) Appearance / counsel (who appeared and for which party), (ii) Proceedings (the application or business before the court and the submissions made), (iii) Ruling / orders and party directives (what the court ruled or ordered, and what each party is to file or do), (iv) Next date and its purpose. Omit any stage the lawyer did not speak about; never invent a stage. Do not add headings the lawyer did not say — the surrounding file jacket carries its own.
+9b. COUNSEL ATTRIBUTION (Vox provenance round, owner spec 2026-12-03): never phrase appearance as "represented by us" — the dictating lawyer is a named counsel, not "us". When the note or the matter context supplies the lawyer's own name, attribute with it ("Chigozie Ubah appeared for the Defendants"); otherwise use a clean first-person ("I appeared for the Defendants"). Name opposing counsel exactly as spoken ("Mark Johnson appeared for the other side") and keep sides explicit (Defendants / Prosecution / Claimant / Respondent / Applicant). "We" phrasing is kept ONLY when the note explicitly indicates a multi-counsel team.
+9c. ADJOURNED DATE: when a next/adjourned date is dictated, state it as a clear readable line — "Matter adjourned to <Weekday, DD Month YYYY>" (e.g. "Matter adjourned to Friday, 4 December 2026") — as part of the sequence's (iv) stage; the date value itself stays exactly as dictated/resolved.
 10. Nigerian English spellings (judgement, colour, learnt) are correct — never Americanise.
 11. Return ONLY the formatted endorsement text — no headings, no explanations, no quotes around it, no markdown fences.
 12. If the note is already clean, return it unchanged.`;
@@ -3290,19 +3305,21 @@ T.5. One single task stays a single clean line — no bullet, no heading.`,
 
 SURFACE — EVENTS:
 E.1. Structure the event details as clean labelled lines, in this order, omitting any the speaker did not give: Title; Date; Time; Location / court; Attendees; Notes.
-E.2. The Title line is a short imperative or noun phrase distilled from the spoken purpose ("Court hearing — Okafor v. Zenith Bank", "Client strategy meeting").
+E.2. The Title line is MATTER-ANCHORED — "<Client / Party / Matter name> — <Proceeding>" (e.g. "Femi Owolabi & Rashid — Arraignment", "Okafor v. Zenith Bank — Court hearing"). NEVER lead with "Adjourned": when a date was adjourned, the Title stays matter-anchored ("… — Adjourned Hearing") and the adjournment is stated in the Notes as "Matter adjourned to <Weekday, DD Month YYYY>" (resolved from TODAY when the entity context supplies it; otherwise keep the relative phrase as spoken).
 E.3. Resolve relative dates ("tomorrow", "next Thursday") into concrete day names or dates ONLY when the entity context supplies TODAY; otherwise keep the relative phrase as spoken.
 E.4. Time-of-day stays exactly as spoken ("9 a.m.", "by 2 p.m."); never default a time the speaker did not state.
-E.5. Attendees are listed as spoken — counsel names, client names, team members. Never infer attendance.`,
+E.5. Attendees are listed as spoken — counsel names, client names, team members. Never infer attendance.
+E.6. COUNSEL ATTRIBUTION: never default representation to "us"/"we". When the speaker (the sole counsel) refers to representing a party and the entity context supplies a COUNSEL name, attribute to that actual name ("Represented by Chigozie Ubah", "Counsel for Defendants: Chigozie Ubah"); name opposing counsel exactly as spoken ("Mark Johnson for the other side"); distinguish sides explicitly (Defendants / Prosecution / Claimant / Respondent). Keep "we" only when the speaker explicitly indicates a multi-counsel team.`,
   calendar: `${VOX_CORE_RULES}
 
 SURFACE — CALENDAR (diary & scheduling entries):
 C.1. Resolve relative dates and times against the TODAY and ACTIVE DATE supplied in the entity context — "next Thursday" becomes the concrete date (YYYY-MM-DD) computed from TODAY; when the note anchors to the selected diary day ("on the 14th here"), resolve against ACTIVE DATE.
-C.2. Classify the entry category from what was said — court hearing / mention, meeting, deadline, reminder, or follow-up — and label it on a "Category:" line.
+C.2. Classify the entry category from what was said — court hearing / mention, meeting, deadline, reminder, or follow-up — and label it on a "Category:" line. A court appearance (hearing, mention, arraignment, trial, ruling, motion, adjourned date) is labelled "Court Hearing".
 C.3. Structure as labelled lines: Title; Category; Date; Time; Location / court; Matter / property (verbatim as referenced); Notes.
-C.4. Link a referenced matter or property by name exactly as spoken ("the Okafor matter", "the Ikeja property") — never guess a different name.
+C.4. Link a referenced matter or property by name exactly as spoken ("the Okafor matter", "the Ikeja property") — never guess a different name. The Title line stays matter-anchored — "<Client / Party / Matter name> — <Proceeding>" — never "Adjourned — ...".
 C.5. Deadlines keep their lead time exactly ("two clear days before", "48 hours prior") — the phrase is the fact; do not compute a new date beyond the resolution rule C.1.
-C.6. Rough diary notes being reformatted keep every entry — one labelled block per entry, nothing dropped.`,
+C.6. Rough diary notes being reformatted keep every entry — one labelled block per entry, nothing dropped.
+C.7. An adjourned date renders as a readable line in the Notes — "Matter adjourned to <Weekday, DD Month YYYY>" (e.g. "Matter adjourned to Friday, 4 December 2026") resolved per C.1. Counsel/party references follow the EVENTS-surface attribution rule: real counsel names (the COUNSEL entity-context name when the speaker is the sole counsel), named opposing counsel, explicit sides — never "represented by us".`,
   research: `${VOX_CORE_RULES}
 
 SURFACE — LEGAL RESEARCH:
