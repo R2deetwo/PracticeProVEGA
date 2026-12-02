@@ -304,7 +304,7 @@ export const SplitMasterDetail: React.FC<SplitMasterDetailProps> = ({
                     breadcrumb bar's empty right side (Drive-like pane
                     affordances; desktop only, opt-in only). */}
                 {resizable && !masterCollapsed && (
-                    <div className="hidden md:flex absolute top-1 right-1 z-10 items-center gap-0.5">
+                    <div className="hidden md:flex absolute top-1 right-1 z-40 items-center gap-0.5">
                         <Button
                             variant="ghost" size="sm" iconOnly
                             onClick={() => setRail(true)}
@@ -418,7 +418,7 @@ export const SplitMasterDetail: React.FC<SplitMasterDetailProps> = ({
                 way back is this floating pill at the split's bottom-left —
                 desktop only. */}
             {resizable && focusPreview && (
-                <div className="hidden md:flex absolute bottom-4 left-4 z-20 animate-fade-in">
+                <div className="hidden md:flex absolute bottom-4 left-4 z-40 animate-fade-in">
                     <Button
                         variant="outline" size="sm"
                         onClick={() => setFocusPreview(false)}

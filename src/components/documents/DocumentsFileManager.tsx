@@ -359,7 +359,7 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
     const panePad = paneWide ? 'px-4' : 'px-3';
 
     return (
-        <div ref={paneRef} className="flex flex-col h-full min-h-0 bg-white dark:bg-zinc-900">
+        <div ref={paneRef} className="flex flex-col h-full min-w-0 min-h-0 bg-white dark:bg-zinc-900">
             <Input styleVariant="bare"  autoComplete="off" data-lpignore="true"
                 type="file" ref={fileInputRef} onChange={handleFilesSelected}
                 inputClassName="hidden" multiple accept=".pdf,.docx,.doc,.txt,.jpg,.jpeg,.png"
@@ -401,15 +401,18 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
 
             {/* ─── Toolbar (Round 40: one search control + one compact control
                 cluster — no more six pill clusters fighting for width).
-                ROUND 46 (Phase 1): the row/column switch is PANE-measured
-                (usePaneWidth), not `sm:flex-row` — below 560px the cluster
-                keeps its own row under a full-width search; above it, search
-                and controls share one line and the search gets real width. ─── */}
+                ROUND 46 (Phase 1): FLUID WRAP grammar — the search keeps a
+                real width floor (min 240px), + New sits beside it (a primary
+                action never lives inside a horizontal scroll strip), and the
+                secondary cluster (sort · view · My/All) wraps to its own row,
+                capped at max-w-full, whenever the pane can't fit everything
+                on one line. Zero viewport variants; the MEASURED pane width
+                (usePaneWidth) drives the chrome padding. ─── */}
             <div className={`flex-shrink-0 ${panePad} py-2 border-b border-slate-100 dark:border-zinc-800`}>
-                <div className={`flex gap-2 ${paneWide ? 'flex-row items-center' : 'flex-col'}`}>
+                <div className="flex flex-wrap items-center gap-2">
                     {/* Search + scope — ONE control: input with an attached
                         All/Folder suffix inside the same bordered container. */}
-                    <div className={`${paneWide ? 'flex-1 min-w-0' : 'w-full'} flex items-stretch bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg focus-within:ring-2 focus-within:ring-primary-500 focus-within:border-transparent transition-all`}>
+                    <div className="flex-1 min-w-[240px] flex items-stretch bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-lg focus-within:ring-2 focus-within:ring-primary-500 focus-within:border-transparent transition-all">
                         <div className="relative flex-1 min-w-0">
                             <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                             <Input styleVariant="bare"  autoComplete="off" data-lpignore="true"
@@ -451,15 +454,73 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                         </div>
                     </div>
 
-                    {/* Compact control cluster: sort · view · My/All · + New.
-                        One line on desktop; on phones the cluster scrolls
-                        horizontally (uncrowded, nothing hidden).
+                    {/* + New — ROUND 45: the shared Menu primitive (portal to
+                        body): the old absolute panel inside this
+                        overflow-x-auto cluster was clipped on desktop.
+                        ROUND 46: a SEPARATE wrap item beside the search — a
+                        primary action never lives inside a horizontal scroll
+                        strip (it wraps to its own visible row instead). */}
+                    <div ref={newAnchorRef} className="flex-shrink-0">
+                        <Button variant="bare" 
+                            onClick={() => setNewMenuOpen(o => !o)}
+                            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-bold hover:bg-primary-700 shadow-sm transition-colors"
+                            aria-haspopup="menu"
+                            aria-expanded={newMenuOpen}
+                        >
+                            <PlusIcon className="w-3.5 h-3.5" /> New
+                        </Button>
+                        <Menu
+                            anchorRef={newAnchorRef}
+                            open={newMenuOpen}
+                            onClose={() => setNewMenuOpen(false)}
+                            align="end"
+                            minWidth={224}
+                            ariaLabel="New"
+                        >
+                            <MenuItem
+                                icon={<EditIcon className="w-4 h-4 text-primary-500" />}
+                                onClick={() => { setNewMenuOpen(false); onCreateDocument({ matterId: currentMatterId }); }}
+                            >
+                                Create Document
+                            </MenuItem>
+                            <MenuItem
+                                icon={<UploadIcon className="w-4 h-4 text-blue-500" />}
+                                onClick={() => { setNewMenuOpen(false); triggerUpload(); }}
+                            >
+                                Upload File
+                            </MenuItem>
+                            <MenuItem
+                                icon={<LargeFolderIcon className="w-4 h-4 text-amber-500" />}
+                                disabled={!canCreateFolder}
+                                description={canCreateFolder ? undefined : 'Matter folders organize themselves — custom folders live at the top level or inside General.'}
+                                onClick={() => {
+                                    setNewMenuOpen(false);
+                                    if (!canCreateFolder) {
+                                        addToast(`Matter folders organize themselves — custom folders live at the top level or inside General.`, { type: 'info' });
+                                        return;
+                                    }
+                                    setNewFolderName('');
+                                    setFolderRenameTarget(null);
+                                    setNewFolderOpen(true);
+                                }}
+                            >
+                                Create Folder
+                            </MenuItem>
+                        </Menu>
+                    </div>
+
+                    {/* Secondary control cluster: sort · view · My/All.
+                        ROUND 46: this cluster is SECONDARY only — + New
+                        moved out beside the search so no primary action ever
+                        rides a horizontal scroll strip. The cluster wraps to
+                        its own row (max-w-full) and scrolls internally only
+                        as the backstop on very narrow panes.
                         ROUND 45: the sort control and the New menu are the
                         shared Menu primitive (portal + clamping) — the old
                         absolute dropdowns were CLIPPED by this very
                         overflow-x-auto cluster on desktop (one of the
                         owner's "still clipped on the desktop" reports). */}
-                    <div className={`flex items-center gap-1.5 ${paneWide ? 'flex-shrink-0' : 'self-start'} max-w-full overflow-x-auto custom-scrollbar`}>
+                    <div className="flex items-center gap-1.5 flex-shrink-0 max-w-full overflow-x-auto custom-scrollbar">
                         {/* Sort — ROUND 45: a Menu (one dropdown grammar across
                             the app, native <select> look retired here); the
                             trigger shows the LIVE choice so the control's
@@ -529,57 +590,6 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                             >All</Button>
                         </div>
 
-                        {/* + New — ROUND 45: the shared Menu primitive (portal to
-                            body): the old absolute panel inside this
-                            overflow-x-auto cluster was clipped on desktop. */}
-                        <div ref={newAnchorRef} className="flex-shrink-0">
-                            <Button variant="bare" 
-                                onClick={() => setNewMenuOpen(o => !o)}
-                                className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary-600 text-white text-xs font-bold hover:bg-primary-700 shadow-sm transition-colors"
-                                aria-haspopup="menu"
-                                aria-expanded={newMenuOpen}
-                            >
-                                <PlusIcon className="w-3.5 h-3.5" /> New
-                            </Button>
-                            <Menu
-                                anchorRef={newAnchorRef}
-                                open={newMenuOpen}
-                                onClose={() => setNewMenuOpen(false)}
-                                align="end"
-                                minWidth={224}
-                                ariaLabel="New"
-                            >
-                                <MenuItem
-                                    icon={<EditIcon className="w-4 h-4 text-primary-500" />}
-                                    onClick={() => { setNewMenuOpen(false); onCreateDocument({ matterId: currentMatterId }); }}
-                                >
-                                    Create Document
-                                </MenuItem>
-                                <MenuItem
-                                    icon={<UploadIcon className="w-4 h-4 text-blue-500" />}
-                                    onClick={() => { setNewMenuOpen(false); triggerUpload(); }}
-                                >
-                                    Upload File
-                                </MenuItem>
-                                <MenuItem
-                                    icon={<LargeFolderIcon className="w-4 h-4 text-amber-500" />}
-                                    disabled={!canCreateFolder}
-                                    description={canCreateFolder ? undefined : 'Matter folders organize themselves — custom folders live at the top level or inside General.'}
-                                    onClick={() => {
-                                        setNewMenuOpen(false);
-                                        if (!canCreateFolder) {
-                                            addToast(`Matter folders organize themselves — custom folders live at the top level or inside General.`, { type: 'info' });
-                                            return;
-                                        }
-                                        setNewFolderName('');
-                                        setFolderRenameTarget(null);
-                                        setNewFolderOpen(true);
-                                    }}
-                                >
-                                    Create Folder
-                                </MenuItem>
-                            </Menu>
-                        </div>
                     </div>
                 </div>
             </div>

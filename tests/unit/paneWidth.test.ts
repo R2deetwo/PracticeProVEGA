@@ -156,8 +156,17 @@ describe('Documents pane chrome — pane-measured, never viewport-measured', () 
     it('the manager measures its pane with usePaneWidth and drives the layout off it', () => {
         expect(manager).toContain('usePaneWidth<HTMLDivElement>()');
         expect(manager).toMatch(/const paneWide = paneWidth >= 560/);
-        expect(manager).toMatch(/paneWide \? 'flex-row items-center' : 'flex-col'/);
-        expect(manager).toMatch(/paneWide \? 'flex-1 min-w-0' : 'w-full'/);
+    });
+
+    it('the toolbar is a FLUID WRAP row — search floor 240px, +New beside it, secondary cluster wraps', () => {
+        expect(manager).toContain('flex flex-wrap items-center gap-2');
+        expect(manager).toContain('flex-1 min-w-[240px]');
+        expect(manager).toContain('flex-shrink-0 max-w-full overflow-x-auto');
+        expect(managerCode).not.toContain('self-start');
+    });
+
+    it('the pane root carries min-w-0 — the flex min-content floor was the 436px clip', () => {
+        expect(manager).toContain('flex flex-col h-full min-w-0 min-h-0');
     });
 
     it('the toolbar row/column switch carries NO viewport variant (the root bug)', () => {

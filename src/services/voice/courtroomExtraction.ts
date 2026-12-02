@@ -106,8 +106,8 @@ const trimTail = (phrase: string): string =>
     .replace(/\s+(?:and|or|but)$/i, "")
     .trim();
 
-const extractDueDayKey = (sentence: string, nextDateISO: string | null): string | null => {
-  const mention = extractDatedMention(sentence);
+const extractDueDayKey = (sentence: string, nextDateISO: string | null, now: Date): string | null => {
+  const mention = extractDatedMention(sentence, now);
   if (!mention) return null;
   const year = mention.date.getFullYear();
   const month = String(mention.date.getMonth() + 1).padStart(2, "0");
@@ -141,7 +141,7 @@ export function extractCourtroomActions(text: string, now: Date = new Date()): C
           reminders.push({
             kind: "reminder",
             title,
-            dueDayKey: extractDueDayKey(sentence, nextDate?.dateISO ?? null),
+            dueDayKey: extractDueDayKey(sentence, nextDate?.dateISO ?? null, now),
             sourceSentence: sentence,
           });
           continue; // a reminder sentence is not also a task
@@ -165,7 +165,7 @@ export function extractCourtroomActions(text: string, now: Date = new Date()): C
         tasks.push({
           kind: "task",
           title,
-          dueDayKey: extractDueDayKey(sentence, nextDate?.dateISO ?? null),
+          dueDayKey: extractDueDayKey(sentence, nextDate?.dateISO ?? null, now),
           sourceSentence: sentence,
         });
       }
@@ -181,7 +181,7 @@ export function extractCourtroomActions(text: string, now: Date = new Date()): C
         tasks.push({
           kind: "task",
           title,
-          dueDayKey: extractDueDayKey(sentence, nextDate?.dateISO ?? null),
+          dueDayKey: extractDueDayKey(sentence, nextDate?.dateISO ?? null, now),
           sourceSentence: sentence,
         });
       }
