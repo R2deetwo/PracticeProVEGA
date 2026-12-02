@@ -6,7 +6,7 @@ import {
     SparklesIcon, ImageIcon, ChartBarIcon, UserCircleIcon,
 } from '../../constants';
 import Tooltip from '../Tooltip';
-import { Button, Input } from '../ui';
+import { Button, Input, Menu, MenuItem, MenuSeparator } from '../ui';
 import { formatBytes, formatDateSafe, fileExtensionSafe } from '../../utils/formatting';
 import { FolderNode } from '../../utils/documentFolderTree';
 import { Z_CLASS } from '../../overlays/constants';
@@ -114,7 +114,7 @@ interface FolderCardProps {
     node: FolderNode;
     isDropTarget: boolean;
     onOpen: () => void;
-    onMenu: () => void;
+    onMenu: (anchor: HTMLElement) => void;
     onDropOnFolder: () => void;
 }
 
@@ -136,7 +136,7 @@ const FolderCard: React.FC<FolderCardProps> = ({ node, isDropTarget, onOpen, onM
                 <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${tile}`}>
                     <LargeFolderIcon className={`w-6 h-6 ${iconColor}`} />
                 </div>
-                <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(); }} className={KEBAB} aria-label="Folder options">
+                <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(e.currentTarget as HTMLElement); }} className={KEBAB} aria-label="Folder options">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 6h.01M12 12h.01M12 18h.01" />
                     </svg>
@@ -175,7 +175,7 @@ interface DocCardProps {
     showAssign?: boolean;
     onSelect: () => void;
     onOpen: () => void;
-    onMenu: () => void;
+    onMenu: (anchor: HTMLElement) => void;
     onAssignToMatter?: () => void;
     onDragStart?: () => void;
     onDragEnd?: () => void;
@@ -204,7 +204,7 @@ const DocCard: React.FC<DocCardProps> = ({ doc, selected, isTouch, categoryName,
             {selected && <span aria-hidden="true" className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-primary-500" />}
             <div className="flex items-start justify-between gap-1">
                 {getFileIcon(fileName, doc.file?.type)}
-                <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(); }} className={KEBAB} aria-label="More options">
+                <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(e.currentTarget as HTMLElement); }} className={KEBAB} aria-label="More options">
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 6h.01M12 12h.01M12 18h.01" />
                     </svg>
@@ -253,8 +253,8 @@ export interface FolderGridContentProps {
     onOpenFolder: (node: FolderNode) => void;
     onSelect: (doc: Document) => void;
     onOpen: (doc: Document) => void;
-    onMenu: (doc: Document) => void;
-    onFolderMenu: (node: FolderNode) => void;
+    onMenu: (doc: Document, anchor: HTMLElement) => void;
+    onFolderMenu: (node: FolderNode, anchor: HTMLElement) => void;
     onDragStart: (docId: string) => void;
     onDropOnFolder: (docId: string, node: FolderNode) => void;
     setDropTargetId: (id: string | null) => void;
@@ -284,7 +284,7 @@ export const FolderGridContent: React.FC<FolderGridContentProps> = ({
                                 node={node}
                                 isDropTarget={(dropTargetId || dragOverFolder) === node.id && !!dragDocId}
                                 onOpen={() => onOpenFolder(node)}
-                                onMenu={() => onFolderMenu(node)}
+                                onMenu={(anchor) => onFolderMenu(node, anchor)}
                                 onDropOnFolder={() => { setDragOverFolder(null); if (dragDocId) onDropOnFolder(dragDocId, node); }}
                             />
                         ))}
@@ -305,7 +305,7 @@ export const FolderGridContent: React.FC<FolderGridContentProps> = ({
                                 showAssign={showAssign && !doc.matterId && !doc.matter}
                                 onSelect={() => onSelect(doc)}
                                 onOpen={() => onOpen(doc)}
-                                onMenu={() => onMenu(doc)}
+                                onMenu={(anchor) => onMenu(doc, anchor)}
                                 onAssignToMatter={() => onAssignToMatter(doc)}
                                 onDragStart={() => onDragStart(doc.id)}
                                 onDragEnd={() => { setDragOverFolder(null); setDropTargetId(null); }}
@@ -338,7 +338,7 @@ interface FolderRowProps {
     node: FolderNode;
     isDropTarget: boolean;
     onOpen: () => void;
-    onMenu: () => void;
+    onMenu: (anchor: HTMLElement) => void;
     onDropOnFolder: () => void;
 }
 
@@ -378,7 +378,7 @@ const FolderRow: React.FC<FolderRowProps> = ({ node, isDropTarget, onOpen, onMen
             <span aria-hidden="true" className="flex-shrink-0">
                 <ChevronRightIcon className="w-4 h-4 text-slate-300 dark:text-zinc-600" />
             </span>
-            <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(); }} className={KEBAB} aria-label="Folder options">
+            <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(e.currentTarget as HTMLElement); }} className={KEBAB} aria-label="Folder options">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 6h.01M12 12h.01M12 18h.01" />
                 </svg>
@@ -395,7 +395,7 @@ interface DocRowProps {
     showAssign?: boolean;
     onSelect: () => void;
     onOpen: () => void;
-    onMenu: () => void;
+    onMenu: (anchor: HTMLElement) => void;
     onAssignToMatter?: () => void;
     onDragStart?: () => void;
     onDragEnd?: () => void;
@@ -445,7 +445,7 @@ export const DocRow: React.FC<DocRowProps> = ({ doc, selected, isTouch, category
                     <LinkIcon className="w-3.5 h-3.5" /> Assign Matter
                 </Button>
             )}
-            <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(); }} className={KEBAB} aria-label="More options">
+            <Button variant="bare"  onClick={(e) => { e.stopPropagation(); onMenu(e.currentTarget as HTMLElement); }} className={KEBAB} aria-label="More options">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 6h.01M12 12h.01M12 18h.01" />
                 </svg>
@@ -467,8 +467,8 @@ export interface FolderRowsContentProps {
     onOpenFolder: (node: FolderNode) => void;
     onSelect: (doc: Document) => void;
     onOpen: (doc: Document) => void;
-    onMenu: (doc: Document) => void;
-    onFolderMenu: (node: FolderNode) => void;
+    onMenu: (doc: Document, anchor: HTMLElement) => void;
+    onFolderMenu: (node: FolderNode, anchor: HTMLElement) => void;
     onDragStart: (docId: string) => void;
     onDropOnFolder: (docId: string, node: FolderNode) => void;
     setDropTargetId: (id: string | null) => void;
@@ -498,7 +498,7 @@ export const FolderRowsContent: React.FC<FolderRowsContentProps> = ({
                                 node={node}
                                 isDropTarget={(dropTargetId || dragOverFolder) === node.id && !!dragDocId}
                                 onOpen={() => onOpenFolder(node)}
-                                onMenu={() => onFolderMenu(node)}
+                                onMenu={(anchor) => onFolderMenu(node, anchor)}
                                 onDropOnFolder={() => { setDragOverFolder(null); if (dragDocId) onDropOnFolder(dragDocId, node); }}
                             />
                         ))}
@@ -519,7 +519,7 @@ export const FolderRowsContent: React.FC<FolderRowsContentProps> = ({
                                 showAssign={showAssign && !doc.matterId && !doc.matter}
                                 onSelect={() => onSelect(doc)}
                                 onOpen={() => onOpen(doc)}
-                                onMenu={() => onMenu(doc)}
+                                onMenu={(anchor) => onMenu(doc, anchor)}
                                 onAssignToMatter={() => onAssignToMatter(doc)}
                                 onDragStart={() => onDragStart(doc.id)}
                                 onDragEnd={() => { setDragOverFolder(null); setDropTargetId(null); }}
@@ -559,7 +559,7 @@ export interface SearchResultsProps {
     onOpenFolder: (node: FolderNode) => void;
     onSelect: (doc: Document) => void;
     onOpen: (doc: Document) => void;
-    onMenu: (doc: Document) => void;
+    onMenu: (doc: Document, anchor: HTMLElement) => void;
 }
 
 export const SearchResults: React.FC<SearchResultsProps> = ({ hits, folderHits, docs, view, selectedDocId, isTouch, categoryName, parentOf, onOpenFolder, onSelect, onOpen, onMenu }) => {
@@ -631,7 +631,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ hits, folderHits, 
                                     categoryName={categoryName(h.doc.categoryId)}
                                     onSelect={() => onSelect(h.doc)}
                                     onOpen={() => onOpen(h.doc)}
-                                    onMenu={() => onMenu(h.doc)}
+                                    onMenu={(anchor) => onMenu(h.doc, anchor)}
                                     matterHint={fieldLabel[h.field]}
                                 />
                             ))}
@@ -647,7 +647,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ hits, folderHits, 
                                     categoryName={categoryName(h.doc.categoryId)}
                                     onSelect={() => onSelect(h.doc)}
                                     onOpen={() => onOpen(h.doc)}
-                                    onMenu={() => onMenu(h.doc)}
+                                    onMenu={(anchor) => onMenu(h.doc, anchor)}
                                     matterHint={fieldLabel[h.field]}
                                 />
                             ))}
@@ -666,34 +666,18 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ hits, folderHits, 
     );
 };
 
-// ─── Bottom-sheet menus ─────────────────────────────────────────────────────
+// ─── Context action menus (Round 47, owner report 2026-12-03) ────────────────
+// The ⋮ menus were full-width bottom-sheets / centered sm:max-w-sm modals with
+// w-9 icon tiles + sub-descriptions — an oversized card whose rows read
+// inconsistently centered. They are now the ONE dropdown standard: the
+// shared Menu primitive (portal + measured clamping + systemAlert tier)
+// anchored to the ⋮ button itself, with compact MenuItem rows — a FIXED w-4
+// icon slot and consistent gap-3 so every leading icon shares ONE x-coordinate
+// and every label a second, sub-labels dropped (they bloated the menu), and
+// Delete alone at the bottom in danger styling behind a hairline separator.
 
-const SheetShell: React.FC<{ children: React.ReactNode; onClose: () => void }> = ({ children, onClose }) => (
-    <div className={`fixed inset-0 ${Z_CLASS.sidePanel} flex items-end sm:items-center justify-center animate-in fade-in duration-200`}>
-        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-        <div className="relative z-10 w-full sm:max-w-sm bg-white dark:bg-zinc-900 rounded-t-3xl sm:rounded-2xl shadow-2xl border-t sm:border border-slate-200 dark:border-zinc-700 max-h-[80vh] overflow-y-auto animate-in slide-in-from-bottom sm:zoom-in-95 duration-300">
-            <div className="flex justify-center pt-3 pb-1 sm:hidden">
-                <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-600" />
-            </div>
-            {children}
-        </div>
-    </div>
-);
-
-const SheetAction: React.FC<{ icon: React.ReactNode; iconBg: string; label: string; sub?: string; danger?: boolean; onClick: () => void }> = ({ icon, iconBg, label, sub, danger, onClick }) => (
-    // Menu-row grammar (owner bug report 2026-12-02): Button's BASE injects
-    // justify-center, so sheet/menu ROWS built on <Button> must pass
-    // justify-start — otherwise the icon+label cluster paints centered.
-    <Button variant="bare"  onClick={onClick} className={`w-full flex items-center justify-start gap-3 px-5 py-3 transition-colors ${danger ? 'hover:bg-red-50 dark:hover:bg-red-900/20' : 'hover:bg-slate-50 dark:hover:bg-zinc-800'}`}>
-        <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${iconBg}`}>{icon}</div>
-        <div className="text-left min-w-0">
-            <span className={`block text-sm font-semibold truncate ${danger ? 'text-red-600 dark:text-red-400' : 'text-slate-700 dark:text-zinc-200'}`}>{label}</span>
-            {sub && <span className="block text-3xs text-slate-400 truncate">{sub}</span>}
-        </div>
-    </Button>
-);
-
-export interface DocMenuSheetProps {
+export interface DocActionMenuProps {
+    anchorRef: React.RefObject<HTMLElement | null>;
     doc: Document;
     unassigned: boolean;
     onClose: () => void;
@@ -707,36 +691,39 @@ export interface DocMenuSheetProps {
     onDelete: () => void;
 }
 
-export const DocMenuSheet: React.FC<DocMenuSheetProps> = ({ doc, unassigned, onClose, onOpen, onViewDetails, onEdit, onRename, onMove, onLinkToMatter, onDownload, onDelete }) => (
-    <SheetShell onClose={onClose}>
-        <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800">
-            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{doc.title}</p>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                {formatDateSafe(doc.dateFiled, 'en-GB', '—', { day: 'numeric', month: 'long', year: 'numeric' })}
-                {doc.file && <span> · {formatBytes(doc.file.size)}</span>}
-            </p>
-        </div>
-        <div className="py-2">
-            <SheetAction onClick={onOpen} iconBg="bg-green-100 dark:bg-green-900/30" icon={<ArrowsExpandIcon className="w-5 h-5 text-green-600 dark:text-green-400" />} label="Open" sub="Full-screen preview / editor" />
-            <SheetAction onClick={onViewDetails} iconBg="bg-slate-100 dark:bg-zinc-800" icon={<EyeIcon className="w-5 h-5 text-slate-600 dark:text-zinc-300" />} label="Document Details" sub="Preview pane with analysis and history" />
-            <SheetAction onClick={onEdit} iconBg="bg-primary-100 dark:bg-primary-900/30" icon={<EditIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />} label="Edit in DraftPro" sub="DOCX files open in the editor" />
-            <SheetAction onClick={onRename} iconBg="bg-slate-100 dark:bg-zinc-800" icon={<svg className="w-5 h-5 text-slate-600 dark:text-zinc-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 11-3.536 3.536L6.5 13.5V17h3.5l7.071-7.071z" /></svg>} label="Rename" />
-            <SheetAction onClick={onMove} iconBg="bg-slate-100 dark:bg-zinc-800" icon={<svg className="w-5 h-5 text-slate-600 dark:text-zinc-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>} label="Move to…" sub="File it into another folder" />
-            {unassigned && (
-                <SheetAction onClick={onLinkToMatter} iconBg="bg-primary-100 dark:bg-primary-900/30" icon={<LinkIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />} label="Link to Matter" sub="File into a matter folder" />
-            )}
-            {doc.file && (
-                <SheetAction onClick={onDownload} iconBg="bg-green-100 dark:bg-green-900/30" icon={<DownloadIcon className="w-5 h-5 text-green-600 dark:text-green-400" />} label="Download / Export" />
-            )}
-            <SheetAction onClick={onDelete} danger iconBg="bg-red-100 dark:bg-red-900/30" icon={<TrashIcon className="w-5 h-5 text-red-600 dark:text-red-400" />} label="Delete" />
-        </div>
-        <div className="p-3 border-t border-slate-100 dark:border-zinc-800">
-            <Button variant="bare"  onClick={onClose} className="w-full py-3 text-sm font-bold text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-800 rounded-lg hover:bg-slate-200 dark:hover:bg-zinc-700 transition-colors">Cancel</Button>
-        </div>
-    </SheetShell>
+const PencilIcon: React.FC = () => (
+    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 11-3.536 3.536L6.5 13.5V17h3.5l7.071-7.071z" />
+    </svg>
+);
+const MoveIcon: React.FC = () => (
+    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+    </svg>
 );
 
-export interface FolderMenuSheetProps {
+export const DocActionMenu: React.FC<DocActionMenuProps> = ({
+    anchorRef, doc, unassigned, onClose, onOpen, onViewDetails, onEdit, onRename, onMove, onLinkToMatter, onDownload, onDelete,
+}) => (
+    <Menu anchorRef={anchorRef} open onClose={onClose} align="end" minWidth={200} ariaLabel={`Actions for ${doc.title}`}>
+        <MenuItem icon={<ArrowsExpandIcon className="w-4 h-4 text-emerald-500" />} onClick={onOpen}>Open</MenuItem>
+        <MenuItem icon={<EyeIcon className="w-4 h-4 text-slate-400" />} onClick={onViewDetails}>Document Details</MenuItem>
+        <MenuItem icon={<EditIcon className="w-4 h-4 text-primary-500" />} onClick={onEdit}>Edit in DraftPro</MenuItem>
+        <MenuItem icon={<PencilIcon />} onClick={onRename}>Rename</MenuItem>
+        <MenuItem icon={<MoveIcon />} onClick={onMove}>Move to…</MenuItem>
+        {unassigned && (
+            <MenuItem icon={<LinkIcon className="w-4 h-4 text-primary-500" />} onClick={onLinkToMatter}>Link to Matter</MenuItem>
+        )}
+        {doc.file && (
+            <MenuItem icon={<DownloadIcon className="w-4 h-4 text-emerald-500" />} onClick={onDownload}>Download / Export</MenuItem>
+        )}
+        <MenuSeparator />
+        <MenuItem danger icon={<TrashIcon className="w-4 h-4" />} onClick={onDelete}>Delete</MenuItem>
+    </Menu>
+);
+
+export interface FolderActionMenuProps {
+    anchorRef: React.RefObject<HTMLElement | null>;
     node: FolderNode;
     onClose: () => void;
     onOpen: () => void;
@@ -744,31 +731,19 @@ export interface FolderMenuSheetProps {
     onDelete: () => void;
 }
 
-export const FolderMenuSheet: React.FC<FolderMenuSheetProps> = ({ node, onClose, onOpen, onRename, onDelete }) => {
+export const FolderActionMenu: React.FC<FolderActionMenuProps> = ({ anchorRef, node, onClose, onOpen, onRename, onDelete }) => {
     const isCustom = node.kind === 'custom';
     return (
-        <SheetShell onClose={onClose}>
-            <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800">
-                <div className="flex items-center gap-2">
-                    <LargeFolderIcon className={`w-5 h-5 ${FOLDER_ICON_COLORS[node.kind] || 'text-slate-400'}`} />
-                    <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{node.label}</p>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                    {node.totalDocs} item{node.totalDocs !== 1 ? 's' : ''}
-                    {isCustom ? ' · custom folder' : node.kind === 'matter' ? ' · auto-generated from the matter' : ' · files with no matter'}
-                </p>
-            </div>
-            <div className="py-2">
-                <SheetAction onClick={onOpen} iconBg="bg-primary-100 dark:bg-primary-900/30" icon={<ChevronRightIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />} label="Open" />
-                <SheetAction onClick={onRename} iconBg="bg-slate-100 dark:bg-zinc-800" icon={<svg className="w-5 h-5 text-slate-600 dark:text-zinc-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 11-3.536 3.536L6.5 13.5V17h3.5l7.071-7.071z" /></svg>} label="Rename" sub={isCustom ? undefined : 'Matter folders name themselves from the matter'} />
-                {isCustom && (
-                    <SheetAction onClick={onDelete} danger iconBg="bg-red-100 dark:bg-red-900/30" icon={<TrashIcon className="w-5 h-5 text-red-600 dark:text-red-400" />} label="Delete Folder" sub="Files inside move to General / Unassigned" />
-                )}
-            </div>
-            <div className="p-3 border-t border-slate-100 dark:border-zinc-800">
-                <Button variant="bare"  onClick={onClose} className="w-full py-3 text-sm font-bold text-slate-500 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-800 rounded-lg hover:bg-slate-200 dark:hover:bg-zinc-700 transition-colors">Cancel</Button>
-            </div>
-        </SheetShell>
+        <Menu anchorRef={anchorRef} open onClose={onClose} align="end" minWidth={200} ariaLabel={`Actions for ${node.label}`}>
+            <MenuItem icon={<ChevronRightIcon className="w-4 h-4 text-primary-500" />} onClick={onOpen}>Open</MenuItem>
+            <MenuItem icon={<PencilIcon />} onClick={onRename}>Rename</MenuItem>
+            {isCustom && (
+                <>
+                    <MenuSeparator />
+                    <MenuItem danger icon={<TrashIcon className="w-4 h-4" />} onClick={onDelete}>Delete Folder</MenuItem>
+                </>
+            )}
+        </Menu>
     );
 };
 

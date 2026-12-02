@@ -15,7 +15,7 @@ import {
 } from '../../utils/documentFolderTree';
 import { Z_CLASS } from '../../overlays/constants';
 import {
-    ModalShell, DocMenuSheet, FolderMenuSheet, MoveModal,
+    ModalShell, DocActionMenu, FolderActionMenu, MoveModal,
     FolderGridContent, FolderRowsContent, SearchResults, DocRow,
 } from './fileManagerParts';
 
@@ -114,8 +114,21 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
     const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
     const [newMenuOpen, setNewMenuOpen] = useState(false);
     const newAnchorRef = useRef<HTMLDivElement>(null);
+    // Round 47: the ⋮ menus are ANCHORED dropdowns (the shared Menu
+    // primitive) — each keeps the kebab button it opened from as its
+    // anchor so the panel positions + clamps against the real button.
     const [menuDoc, setMenuDoc] = useState<Document | null>(null);
+    const docMenuAnchorRef = useRef<HTMLElement | null>(null);
+    const openDocMenu = useCallback((doc: Document, anchor: HTMLElement) => {
+        docMenuAnchorRef.current = anchor;
+        setMenuDoc(doc);
+    }, []);
     const [folderMenuNode, setFolderMenuNode] = useState<FolderNode | null>(null);
+    const folderMenuAnchorRef = useRef<HTMLElement | null>(null);
+    const openFolderMenu = useCallback((node: FolderNode, anchor: HTMLElement) => {
+        folderMenuAnchorRef.current = anchor;
+        setFolderMenuNode(node);
+    }, []);
     const [renameTarget, setRenameTarget] = useState<Document | null>(null);
     const [renameValue, setRenameValue] = useState('');
     const [moveTarget, setMoveTarget] = useState<Document | null>(null);
@@ -609,7 +622,7 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                         onOpenFolder={(node) => { setSearch(''); openFolder(node); }}
                         onSelect={onDocSingleClick}
                         onOpen={onDocOpen}
-                        onMenu={setMenuDoc}
+                        onMenu={openDocMenu}
                     />
                 ) : searchScope === 'all' ? (
                     // ROUND 45: scope "All" (no search) — the flat
@@ -637,7 +650,7 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                                 matterHint={parentByDocId.get(doc.id)?.label}
                                 onSelect={() => onDocSingleClick(doc)}
                                 onOpen={() => onDocOpen(doc)}
-                                onMenu={() => setMenuDoc(doc)}
+                                onMenu={(anchor) => openDocMenu(doc, anchor)}
                                 onAssignToMatter={() => setLinkToMatterTarget(doc)}
                             />
                         ))}
@@ -656,8 +669,8 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                         onOpenFolder={openFolder}
                         onSelect={onDocSingleClick}
                         onOpen={onDocOpen}
-                        onMenu={setMenuDoc}
-                        onFolderMenu={setFolderMenuNode}
+                        onMenu={openDocMenu}
+                        onFolderMenu={openFolderMenu}
                         onDragStart={setDragDocId}
                         onDropOnFolder={findDocAndMove}
                         setDropTargetId={setDropTargetId}
@@ -677,8 +690,8 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                         onOpenFolder={openFolder}
                         onSelect={onDocSingleClick}
                         onOpen={onDocOpen}
-                        onMenu={setMenuDoc}
-                        onFolderMenu={setFolderMenuNode}
+                        onMenu={openDocMenu}
+                        onFolderMenu={openFolderMenu}
                         onDragStart={setDragDocId}
                         onDropOnFolder={findDocAndMove}
                         setDropTargetId={setDropTargetId}
@@ -687,9 +700,12 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                 )}
             </div>
 
-            {/* ─── Document context sheet ─── */}
+            {/* ─── Document ⋮ action menu (Round 47: the compact anchored
+                dropdown — ONE dropdown standard, portal + clamping + fixed
+                icon/text axes; Delete alone at the bottom in danger) ─── */}
             {menuDoc && (
-                <DocMenuSheet
+                <DocActionMenu
+                    anchorRef={docMenuAnchorRef}
                     doc={menuDoc}
                     unassigned={!menuDoc.matterId && !menuDoc.matter}
                     onClose={() => setMenuDoc(null)}
@@ -704,9 +720,10 @@ export const DocumentsFileManager: React.FC<DocumentsFileManagerProps> = ({
                 />
             )}
 
-            {/* ─── Folder context sheet ─── */}
+            {/* ─── Folder ⋮ action menu (compact anchored dropdown) ─── */}
             {folderMenuNode && (
-                <FolderMenuSheet
+                <FolderActionMenu
+                    anchorRef={folderMenuAnchorRef}
                     node={folderMenuNode}
                     onClose={() => setFolderMenuNode(null)}
                     onOpen={() => { openFolder(folderMenuNode); setFolderMenuNode(null); }}

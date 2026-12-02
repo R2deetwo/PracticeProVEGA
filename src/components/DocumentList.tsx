@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Document } from '../types';
 import { DocumentIcon, SparklesIcon, ComputerDesktopIcon } from '../constants';
 import { useDataActions } from '../contexts/DataContext';
@@ -12,6 +12,7 @@ import { LocalDocumentManager } from './LocalDocumentManager';
 import { useProduct, useTerminology } from '../contexts/ProductContext';
 import { DocumentsFileManager } from './documents/DocumentsFileManager';
 import DocumentPreviewModal from './documents/DocumentPreviewModal';
+import { SplitCollapseControls } from './layout/SplitMasterDetail';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DocumentList — the Documents section's middle panel host (Round 39 build,
@@ -28,7 +29,7 @@ export const DocumentList: React.FC<{ isCompact?: boolean; onPreviewLocalFile?: 
     const { matterState } = useMatterState();
     const { coreState } = useCoreState();
     const { currentUser } = useAuth();
-    const { openModal, navigateTo, addToast, openEditor } = useUI();
+    const { openModal, closeModal, navigateTo, addToast, openEditor } = useUI();
     const { product } = useProduct();
     const terminology = useTerminology();
     const { deleteItem } = useDataActions();
@@ -38,6 +39,7 @@ export const DocumentList: React.FC<{ isCompact?: boolean; onPreviewLocalFile?: 
     const matters = matterState.matters;
     const documentCategories = coreState.documentCategories;
     const navigate = useNavigate();
+    const location = useLocation();
     const onViewDetails = (id: string) => navigate(`/documents/${id}`);
 
     const [viewMode, setViewMode] = useState<'documents' | 'local'>('documents');
@@ -119,6 +121,18 @@ export const DocumentList: React.FC<{ isCompact?: boolean; onPreviewLocalFile?: 
                     // deleteItem already handled the error and showed a toast.
                     // Don't show a duplicate — just log for debugging.
                     console.error('Delete document error:', err);
+                } finally {
+                    // Round 47 (owner bug report 2026-12-03): the confirmation
+                    // dialog used to stay MOUNTED after the deletion finished.
+                    // Close it the moment the mutation completes — success or
+                    // failure — and clear every stale trace of the deleted
+                    // document: the full-screen quick preview and the details
+                    // route if it was open on this document.
+                    closeModal();
+                    setQuickPreviewDoc(prev => (prev?.id === doc.id ? null : prev));
+                    if (location.pathname === `/documents/${doc.id}`) {
+                        navigate('/documents');
+                    }
                 }
             },
             confirmText: 'Delete Permanently',
@@ -154,7 +168,16 @@ export const DocumentList: React.FC<{ isCompact?: boolean; onPreviewLocalFile?: 
             <div className="sticky top-0 z-30 flex-shrink-0 py-2.5 px-4 glass border-b border-slate-100 dark:border-zinc-800 shadow-sm">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                     <h2 className="text-xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">Documents</h2>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                    {/* Round 47 (owner bug report 2026-12-03): the pane
+                        collapse / focus-preview controls used to float
+                        `absolute top-1 right-1` over this header and sat ON
+                        TOP of the DraftPro button. They now live here as a
+                        REAL flex item — their own slot, explicit gap-2,
+                        shrink-0 — so pane controls and view actions can
+                        never overlap at any desktop or tablet width. */}
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                        <SplitCollapseControls />
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
                         {/* Cloud/Local toggle */}
                         <div className="flex items-center bg-slate-100 dark:bg-zinc-800 rounded-lg p-0.5">
                             <button
@@ -188,6 +211,7 @@ export const DocumentList: React.FC<{ isCompact?: boolean; onPreviewLocalFile?: 
                         >
                             <SparklesIcon className="w-3.5 h-3.5" /> <span className="hidden sm:inline">DraftPro</span> <span className="opacity-60 font-normal text-3xs hidden sm:inline">β</span>
                         </button>
+                        </div>
                     </div>
                 </div>
             </div>

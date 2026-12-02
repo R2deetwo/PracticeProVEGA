@@ -24,6 +24,7 @@ import ErrorBoundary from './ErrorBoundary';
 import { MailIcon } from '../constants';
 
 import { Skeleton } from './ui/Skeleton';
+import { SplitCollapseControls } from './layout/SplitMasterDetail';
 interface PropertyManagerViewProps {
     contacts: Contact[];
     onViewDetails: (id: string) => void;
@@ -454,12 +455,18 @@ const PropertyManagerView: React.FC<PropertyManagerViewProps> = ({ contacts, onV
                 <div className="flex-shrink-0 py-4 px-4 border-b border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 sticky top-0 z-10 space-y-3">
                     <div className="flex items-center justify-between">
                         <h2 className="text-xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">Properties</h2>
-                        <button
-                            onClick={() => openModal('newProperty')}
-                            className="p-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-opacity shadow-sm flex items-center gap-2 text-xs font-bold"
-                        >
-                            <PlusIcon className="w-4 h-4" /> New
-                        </button>
+                        {/* Round 47: the pane collapse/focus-preview controls live
+                            in their own flex slot beside the view actions (gap-2,
+                            shrink-0) — never floating on top of them. */}
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                            <SplitCollapseControls />
+                            <button
+                                onClick={() => openModal('newProperty')}
+                                className="p-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-opacity shadow-sm flex items-center gap-2 text-xs font-bold"
+                            >
+                                <PlusIcon className="w-4 h-4" /> New
+                            </button>
+                        </div>
                     </div>
                     {/* Filter Preset — consolidated dropdown (was a row of pills) */}
                     <div className="flex items-center gap-2">

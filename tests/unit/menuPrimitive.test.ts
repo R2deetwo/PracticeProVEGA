@@ -10,7 +10,10 @@
  *   - PORTAL: the panel renders on document.body — no ancestor
  *     overflow-hidden / overflow-x-auto container can ever clip it;
  *   - ONE VISUAL GRAMMAR: rounded-lg bordered shadow-xl panel on the
- *     panelMenu z-tier, height-capped so a long menu never runs off-screen;
+ *     systemAlert z-tier (Round 47 APK audit: body-level menus must clear
+ *     the bottom nav / side panels / modal backdrops — z-61 painted BEHIND
+ *     them on the Android WebView), height-capped so a long menu never
+ *     runs off-screen;
  *   - ROW LAW (Round 44): MenuItem rows are w-full justify-start text-left —
  *     Button's BASE justify-center can never leak into a menu row again;
  *   - MEASURED placement: below-preferred, flip-above when there is no room
@@ -24,6 +27,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Menu, MenuItem } from '../../src/components/ui/Menu';
+import { Z_TIERS } from '../../src/overlays/constants';
 
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
@@ -80,7 +84,7 @@ function mountMenu(props: Partial<Parameters<typeof Menu>[0]> = {}) {
 /** The mounted portal panel (rendered on document.body). */
 const findPanel = (): HTMLDivElement => {
   const panel = [...document.body.querySelectorAll('div')].find(
-    (d) => (d.className || '').includes('z-[61]')
+    (d) => (d.className || '').includes('z-[9999]')
   ) as HTMLDivElement;
   expect(panel).toBeTruthy();
   return panel;
@@ -108,7 +112,7 @@ describe('Menu — portal + one visual grammar', () => {
     expect(anchor).toBeTruthy();
   });
 
-  it('carries the standard panel classes + height cap on the panelMenu tier', () => {
+  it('carries the standard panel classes + height cap on the systemAlert tier', () => {
     mountMenu();
     const panel = findPanel();
     expect(panel.getAttribute('role')).toBe('menu');
@@ -116,9 +120,20 @@ describe('Menu — portal + one visual grammar', () => {
     expect(panel.className).toContain('shadow-xl');
     expect(panel.className).toContain('border-slate-200');
     expect(panel.className).toContain('dark:bg-zinc-800');
-    expect(panel.className).toContain('z-[61]');
+    expect(panel.className).toContain('z-[9999]');
     // jsdom normalizes calc(100vh - 24px) → calc(-24px + 100vh).
     expect(panel.style.maxHeight.replace(/\s/g, '')).toContain('calc(-24px+100vh)');
+  });
+
+  it('ROUND 47 (APK layering): the body-level panel tier clears every overlay rung it can open over', () => {
+    // The tier must sit ABOVE the modal ladder (menus opened from inside a
+    // modal / side panel / above the mobile bottom nav) yet stay a named
+    // rung — the same tier the classic ContextMenu rides.
+    expect(Z_TIERS.systemAlert).toBeGreaterThan(Z_TIERS.modal);
+    expect(Z_TIERS.systemAlert).toBeGreaterThan(Z_TIERS.sidePanel);
+    expect(Z_TIERS.systemAlert).toBeGreaterThan(Z_TIERS.bottomNav);
+    // And it stays BELOW toasts/refresh chrome by rung or DOM order.
+    expect(Z_TIERS.systemAlert).toBeLessThanOrEqual(Z_TIERS.toast);
   });
 
   it('MenuItem rows follow the Round 44 left-alignment law', () => {

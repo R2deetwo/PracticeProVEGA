@@ -14,7 +14,10 @@
  *   - the GRID view (optional) paints the same data as wide cards;
  *   - the Move modal offers every destination (matter folders + General +
  *     custom) and fires onMove with the chosen node;
- *   - the document sheet shows "Link to Matter" ONLY for unassigned files.
+ *   - the document ⋮ action menu (Round 47: the compact anchored dropdown —
+ *     the shared Menu primitive, not the old oversized sheet) shows every
+ *     action, fires them, and shows "Link to Matter" ONLY for unassigned
+ *     files.
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import React from 'react';
@@ -23,7 +26,7 @@ import { act } from 'react-dom/test-utils';
 import { buildFolderTree, FolderNode } from '../../src/utils/documentFolderTree';
 import { Document, Matter, MatterType, MatterStatus, BillingModel } from '../../src/types';
 import {
-    FolderGridContent, FolderRowsContent, MoveModal, DocMenuSheet,
+    FolderGridContent, FolderRowsContent, MoveModal, DocActionMenu,
 } from '../../src/components/documents/fileManagerParts';
 
 const h = React.createElement;
@@ -248,37 +251,80 @@ describe('Round 40 DOM — move modal', () => {
     });
 });
 
-// ─── Document action sheet ───────────────────────────────────────────────────
+// ─── Document ⋮ action menu (Round 47 — the compact anchored dropdown) ───
 
-describe('Round 40 DOM — document action sheet', () => {
-    it('shows Open/Rename/Move/Download/Delete and fires the actions', () => {
+describe('Round 47 DOM — document ⋮ action menu', () => {
+    const mountMenu = (props: Record<string, unknown>) => {
+        const anchorRef = React.createRef<HTMLDivElement>();
+        mount(h('div', null,
+            h('div', { ref: anchorRef, 'data-testid': 'kebab' }, '⋮'),
+            h(DocActionMenu, { anchorRef, doc: docs[0], unassigned: false, onClose: noop, ...props } as any),
+        ));
+        return anchorRef;
+    };
+
+    it('shows Open/Details/Edit/Rename/Move/Delete and fires the actions', () => {
         const fired: string[] = [];
-        mount(h(DocMenuSheet, {
-            doc: docs[0], unassigned: false, onClose: noop,
+        mountMenu({
             onOpen: () => fired.push('open'), onViewDetails: () => fired.push('details'),
             onEdit: () => fired.push('edit'), onRename: () => fired.push('rename'),
             onMove: () => fired.push('move'), onLinkToMatter: () => fired.push('link'),
             onDownload: () => fired.push('download'), onDelete: () => fired.push('delete'),
-        }));
-        expect(textOf()).toContain('Statement of Claim');
-        expect(textOf()).toContain('Open');
-        expect(textOf()).toContain('Rename');
-        expect(textOf()).toContain('Move to…');
-        expect(textOf()).toContain('Delete');
+        });
+        // The Menu panel portals to document.body — assert against body text.
+        const text = document.body.textContent || '';
+        expect(text).toContain('Open');
+        expect(text).toContain('Document Details');
+        expect(text).toContain('Edit in DraftPro');
+        expect(text).toContain('Rename');
+        expect(text).toContain('Move to…');
+        expect(text).toContain('Delete');
         // Link to Matter hidden for an already-linked document.
-        expect(textOf()).not.toContain('Link to Matter');
+        expect(text).not.toContain('Link to Matter');
 
-        const renameBtn = Array.from(container!.querySelectorAll('button')).find(b => (b.textContent || '').includes('Rename')) as HTMLElement;
-        act(() => { renameBtn.click(); });
+        // The rename row is a real menu item that fires its action.
+        const rows = Array.from(document.body.querySelectorAll('[role="menuitem"]')) as HTMLElement[];
+        const renameRow = rows.find(b => (b.textContent || '').includes('Rename')) as HTMLElement;
+        act(() => { renameRow.click(); });
         expect(fired).toEqual(['rename']);
     });
 
-    it('shows Link to Matter for unassigned documents', () => {
-        mount(h(DocMenuSheet, {
-            doc: docs[2], unassigned: true, onClose: noop,
+    it('aligns every row along ONE fixed icon axis and ONE label axis (gap-3, w-4 slot)', () => {
+        mountMenu({
             onOpen: noop, onViewDetails: noop, onEdit: noop, onRename: noop,
             onMove: noop, onLinkToMatter: noop, onDownload: noop, onDelete: noop,
-        }));
-        expect(textOf()).toContain('Link to Matter');
+        });
+        const rows = Array.from(document.body.querySelectorAll('[role="menuitem"]')) as HTMLElement[];
+        expect(rows.length).toBeGreaterThanOrEqual(6);
+        for (const row of rows) {
+            // Left-alignment law (Round 44) + the Round 47 icon-axis law.
+            expect(row.className).toContain('justify-start');
+            expect(row.className).toContain('text-left');
+            expect(row.className).toContain('gap-3');
+        }
+        const iconSlots = rows
+            .map(r => r.querySelector('span.flex-shrink-0'))
+            .filter(Boolean) as HTMLElement[];
+        for (const slot of iconSlots) {
+            expect(slot.className).toContain('w-4');
+        }
+    });
+
+    it('Delete rides at the BOTTOM in danger styling behind a separator', () => {
+        mountMenu({
+            onOpen: noop, onViewDetails: noop, onEdit: noop, onRename: noop,
+            onMove: noop, onLinkToMatter: noop, onDownload: noop, onDelete: noop,
+        });
+        const menu = document.body.querySelector('[role="menu"]') as HTMLElement;
+        const items = Array.from(menu.querySelectorAll('[role="menuitem"]')) as HTMLElement[];
+        const deleteRow = items.find(b => (b.textContent || '').includes('Delete')) as HTMLElement;
+        expect(deleteRow.className).toContain('text-rose-600');
+        // It is the LAST action row.
+        expect(items.indexOf(deleteRow)).toBe(items.length - 1);
+    });
+
+    it('shows Link to Matter for unassigned documents', () => {
+        mountMenu({ unassigned: true, onOpen: noop, onViewDetails: noop, onEdit: noop, onRename: noop, onMove: noop, onLinkToMatter: noop, onDownload: noop, onDelete: noop });
+        expect(document.body.textContent || '').toContain('Link to Matter');
     });
 });

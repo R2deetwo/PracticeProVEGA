@@ -922,7 +922,28 @@ export const ModalLayer: React.FC = () => {
 
       // ─── Small modals & confirmations ────────────────────────────────
       case 'deleteConfirmation':
-        return <ConfirmationModal title={modalContext.title} message={modalContext.message} onConfirm={modalContext.onConfirm} onCancel={closeModal} confirmText={modalContext.confirmText} confirmButtonClass={modalContext.confirmButtonClass} onConfirmArchive={modalContext.onConfirmArchive} archiveText={modalContext.archiveText} verificationText={modalContext.verificationText} requiresPassword={modalContext.requiresPassword} />;
+        // Round 47 (owner bug report 2026-12-03): when onConfirm returns a
+        // PROMISE (an async delete — e.g. Documents), the dialog used to stay
+        // mounted after the mutation finished. Close it the moment the
+        // promise settles. Sync onConfirm flows are untouched — callers
+        // that manage their own close-on-confirm keep doing exactly that
+        // (closeModal is idempotent when nothing is open).
+        return <ConfirmationModal
+            title={modalContext.title}
+            message={modalContext.message}
+            onConfirm={modalContext.onConfirm ? (inputValue?: string) => {
+                const result = (modalContext.onConfirm as (v?: string) => unknown)(inputValue);
+                if (result && typeof (result as Promise<unknown>).then === 'function') {
+                    (result as Promise<unknown>).then(() => closeModal(), () => closeModal());
+                }
+            } : modalContext.onConfirm}
+            onCancel={closeModal}
+            confirmText={modalContext.confirmText}
+            confirmButtonClass={modalContext.confirmButtonClass}
+            onConfirmArchive={modalContext.onConfirmArchive}
+            archiveText={modalContext.archiveText}
+            verificationText={modalContext.verificationText}
+            requiresPassword={modalContext.requiresPassword} />;
       case 'aloaHelp':
         return <AloaHelpModal />;
       case 'feedback':

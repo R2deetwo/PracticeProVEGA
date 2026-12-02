@@ -25,12 +25,21 @@ import { CheckIcon } from '../../constants';
  *
  *   - ONE VISUAL GRAMMAR: rounded-lg bordered panel — bg-white
  *     dark:bg-zinc-800, border-slate-200 dark:border-zinc-700, shadow-xl,
- *     py-1 — z-tier Z_CLASS.panelMenu.
+ *     py-1 — z-tier Z_CLASS.systemAlert.
+ *
+ *   - Round 47 (APK audit, owner report 2026-12-03): the tier moved from the
+ *     LOCAL panelMenu rung (z-61) to systemAlert (z-9999). The panel is
+ *     body-level (portaled), so a z-61 panel layered UNDER the mobile bottom
+ *     nav (1000), the ALOA side panel (2000) and every modal backdrop (3000)
+ *     — menus opened near those surfaces painted BEHIND them on the Android
+ *     WebView. systemAlert is the same rung the classic ContextMenu already
+ *     rides; toasts/banner stay above by DOM order + higher rungs.
  *
  *   - ROWS: MenuItem carries the Round 44 left-alignment law (w-full
  *     justify-start text-left — Button's BASE justify-center must NEVER leak
- *     into a menu row), px-3 py-2 text-sm, optional icon slot, optional
- *     description sub-line, active ✓ slot.
+ *     into a menu row), px-3 py-2 text-sm, a FIXED-WIDTH w-4 icon slot at a
+ *     consistent gap-3 (Round 47: every leading icon shares one x-coordinate,
+ *     every label a second), optional description sub-line, active ✓ slot.
  *
  *   - CLOSE: outside mousedown EXCLUDING the anchor (clicking the trigger
  *     toggles via its own handler — a menu-level close there would
@@ -153,7 +162,7 @@ export const Menu: React.FC<MenuProps> = ({
       ref={panelRef}
       role="menu"
       aria-label={ariaLabel}
-      className={`fixed rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-xl py-1 overflow-y-auto custom-scrollbar ${Z_CLASS.panelMenu} ${className}`}
+      className={`fixed rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 shadow-xl py-1 overflow-y-auto custom-scrollbar ${Z_CLASS.systemAlert} ${className}`}
       style={{
         top: coords.top,
         left: coords.left,
@@ -196,7 +205,7 @@ export const MenuItem: React.FC<MenuItemProps> = ({
     role="menuitem"
     aria-checked={active ? true : undefined}
     onClick={onClick}
-    className={`w-full flex items-center justify-start text-left gap-2.5 px-3 py-2 rounded-none transition-colors ${
+    className={`w-full flex items-center justify-start text-left gap-3 px-3 py-2 rounded-none transition-colors ${
       danger
         ? 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20'
         : 'text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700'

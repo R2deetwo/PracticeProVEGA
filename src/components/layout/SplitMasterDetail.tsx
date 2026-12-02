@@ -4,6 +4,66 @@ import { Button } from '../ui';
 import { BORDER_STANDARD, DIVIDER_HANDLE, TEXT_MUTED } from '../../utils/designTokens';
 
 // ─────────────────────────────────────────────────────────────────────────────
+// INLINE COLLAPSE CONTROLS (Round 47, owner bug report 2026-12-03 — the
+// floating controls overlapped the DraftPro button in the Documents header).
+//
+// The floating `absolute top-1 right-1` block painted the collapse chevron
+// and the focus-preview eye ON TOP of whatever the sidebar's own header had
+// in its top-right corner (Documents: the cloud/local toggle + DraftPro
+// button; Properties: the New button). Views opt in with
+// `collapseControlsInline` — the controls are then provided through
+// `SplitControlsContext` and the view mounts them as a REAL flex item in
+// its own header row (its own slot, explicit gap, shrink-0), where overlap
+// is structurally impossible. Views that don't opt in keep the floating
+// block — opt-in by design, same law as `resizable` itself.
+interface SplitControlsApi {
+    rail: boolean;
+    focusPreview: boolean;
+    onToggleRail: () => void;
+    onToggleFocusPreview: () => void;
+}
+
+const SplitControlsContext = React.createContext<SplitControlsApi | null>(null);
+
+/** The pair of pane collapse/focus-preview buttons, ready to drop into a
+ * header's flex row. Renders null outside an inline-controls split (or on
+ * mobile, where the split shell swaps panes — `hidden md:flex`). */
+export const SplitCollapseControls: React.FC<{ className?: string }> = ({ className = '' }) => {
+    const api = React.useContext(SplitControlsContext);
+    if (!api) return null;
+    return (
+        <div className={`hidden md:flex items-center gap-0.5 shrink-0 ${className}`}>
+            <Button
+                variant="ghost" size="sm" iconOnly
+                onClick={api.onToggleRail}
+                aria-label={api.rail ? 'Expand list pane' : 'Collapse list pane to rail'}
+                title={api.rail ? 'Expand list pane' : 'Collapse list pane to rail'}
+            >
+                {api.rail ? (
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
+                    </svg>
+                ) : (
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
+                    </svg>
+                )}
+            </Button>
+            <Button
+                variant="ghost" size="sm" iconOnly
+                onClick={api.onToggleFocusPreview}
+                aria-label="Focus preview — hide the list pane"
+                title="Focus preview — hide the list pane"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fillRule="evenodd" d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.757 14.575 3 10 3c-1.545 0-3.007.39-4.278 1.072L3.707 2.293zM5 11a5 5 0 015-5c1.06 0 2.05.33 2.874.893L7.5 11H5zm7.316 3.182A5 5 0 015 11h2.5l4.816-4.818a5 5 0 01-5.196 8.196z" clipRule="evenodd" />
+                </svg>
+            </Button>
+        </div>
+    );
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // SplitMasterDetail — the shared master/detail shell (Documents, Properties,
 // Matters, Contacts).
 //
@@ -105,6 +165,11 @@ interface SplitMasterDetailProps {
     maxMaster?: number;
     /** Starting width and the Enter/double-click reset target. Default 400. */
     defaultMaster?: number;
+    /** Round 47: mount the collapse/focus-preview controls INSIDE the
+     * sidebar header's own flex row (via <SplitCollapseControls />) instead
+     * of the floating absolute top-right block that overlapped the view's
+     * own header buttons. Opt-in, like `resizable`. */
+    collapseControlsInline?: boolean;
 }
 
 export const SplitMasterDetail: React.FC<SplitMasterDetailProps> = ({
@@ -119,6 +184,7 @@ export const SplitMasterDetail: React.FC<SplitMasterDetailProps> = ({
     minMaster = 300,
     maxMaster = 720,
     defaultMaster = 400,
+    collapseControlsInline = false,
 }) => {
     const effectiveKey = resizable ? (storageKey || 'default') : undefined;
 
@@ -245,6 +311,16 @@ export const SplitMasterDetail: React.FC<SplitMasterDetailProps> = ({
         ? ({ '--master-w': `${effectiveW}px` } as React.CSSProperties)
         : undefined;
 
+    // Inline-controls API (Round 47): the view's own header renders
+    // <SplitCollapseControls /> in a real flex slot; the floating overlay is
+    // suppressed so the two can never double-render.
+    const inlineControlsApi: SplitControlsApi = {
+        rail,
+        focusPreview,
+        onToggleRail: () => setRail(r => !r),
+        onToggleFocusPreview: () => setFocusPreview(p => !p),
+    };
+
     const widthClasses = resizable
         ? 'md:w-[var(--master-w)] lg:w-[var(--master-w)] xl:w-[var(--master-w)]'
         : 'md:w-[340px] lg:w-[400px] xl:w-[440px] landscape:md:w-[320px] landscape:lg:w-[380px]';
@@ -255,6 +331,11 @@ export const SplitMasterDetail: React.FC<SplitMasterDetailProps> = ({
         <div ref={containerRef}
             style={rootStyle}
             className="flex h-full w-full overflow-hidden bg-white dark:bg-zinc-900 relative">
+            {/* Inline collapse controls (Round 47) — provided to the sidebar
+                header through context; the floating block below is skipped so
+                the pane controls and the view's own header buttons can never
+                paint on top of each other. */}
+            <SplitControlsContext.Provider value={collapseControlsInline ? inlineControlsApi : null}>
 
             {/* --- MASTER PANE (Sidebar) --- */}
             <div
@@ -300,10 +381,10 @@ export const SplitMasterDetail: React.FC<SplitMasterDetailProps> = ({
                     </div>
                 )}
 
-                {/* Collapse controls — top-right of the master pane, over the
-                    breadcrumb bar's empty right side (Drive-like pane
-                    affordances; desktop only, opt-in only). */}
-                {resizable && !masterCollapsed && (
+                {/* Collapse controls — DEFAULT placement (opt-in views moved
+                    them into their own header via collapseControlsInline).
+                    Desktop only, opt-in only. */}
+                {resizable && !collapseControlsInline && !masterCollapsed && (
                     <div className="hidden md:flex absolute top-1 right-1 z-40 items-center gap-0.5">
                         <Button
                             variant="ghost" size="sm" iconOnly
@@ -433,6 +514,7 @@ export const SplitMasterDetail: React.FC<SplitMasterDetailProps> = ({
                     </Button>
                 </div>
             )}
+            </SplitControlsContext.Provider>
         </div>
     );
 };

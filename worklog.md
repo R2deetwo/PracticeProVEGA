@@ -21772,3 +21772,93 @@ resizable Documents/Properties split panes, the fluid-wrap toolbar with a
 on production. (Repo auth note: the remote URL's PAT had died — repaired
 from .secrets/creds.json before the push; PAT rotation at engagement end
 still owed.)
+
+---
+
+## Round 47 — 2026-12-03: four reported bugs — delete-dialog zombie, DraftPro overlap, oversized ⋮ menu, APK dropdown layering/clipping
+
+**Owner bug report (2026-12-03, with three screenshots):** (1) the delete
+confirmation dialog stays open after a successful permanent delete;
+(2) the pane collapse `<` chevron + toggle/hide icons overlap/crowd the
+DraftPro button in the Documents header; (3) the document `⋮` menu reads
+as an oversized card with inconsistently centered rows instead of a crisp
+left-aligned contextual menu; (4) dropdowns in the Android APK clipped by
+overflow containers, cut at screen edges or layered behind
+backdrops/headers/drawers.
+
+**Bug 1 — delete dialog closes on completion.**
+- `DocumentList.handleDelete`: the async onConfirm now ends in a `finally`
+  that calls `closeModal()`, clears `quickPreviewDoc` if it was showing the
+  deleted document, and pops the route back to `/documents` when the
+  deleted document was open in the details pane.
+- `ModalLayer` `deleteConfirmation` case: app-wide hardening — when the
+  caller's onConfirm returns a PROMISE the wrapper closes the dialog the
+  moment it settles (fulfilled OR rejected). Sync onConfirm flows are
+  untouched; closeModal is idempotent.
+
+**Bug 2 — pane controls join the header row as a real flex slot.**
+- Root cause: `SplitMasterDetail`'s collapse/focus-preview buttons floated
+  `absolute top-1 right-1 z-40` OVER the sidebar's own header — exactly
+  where Documents keeps its cloud/local toggle + DraftPro button.
+- Fix: new opt-in `collapseControlsInline` prop + `SplitControlsContext`;
+  the view mounts `<SplitCollapseControls />` inside its own header flex
+  row — own slot, explicit `gap-2`, `shrink-0` — overlap is structurally
+  impossible. Wired on both resizable splits (Documents header before the
+  cloud/local toggle; Properties header before New). Default (not opted
+  in) keeps the legacy floating block for unmigrated views.
+
+**Bug 3 — the ⋮ menu is now the ONE dropdown standard.**
+- `DocMenuSheet`/`FolderMenuSheet` (full-width bottom sheet / centered
+  sm:max-w-sm modal, w-9 icon tiles, sub-descriptions) retired for
+  `DocActionMenu`/`FolderActionMenu`: the shared Menu primitive anchored
+  to the ⋮ button itself — compact, portal + measured clamping.
+- Alignment law: every row `justify-start text-left`, fixed `w-4` icon
+  slot at a consistent `gap-3` (MenuItem primitive gap-2.5→gap-3) so ALL
+  leading icons share one x-coordinate and ALL labels a second; noisy
+  sub-labels removed; Delete alone at the bottom in danger styling
+  (`text-rose-600` — the app's danger red) behind a hairline separator.
+- Behavior untouched: same callbacks (open/details/edit/rename/move/link/
+  download/delete), no upload/move/rename/delete/permission semantics
+  changed — presentation only.
+
+**Bug 4 — APK dropdown layering + clipping.**
+- Layering: the Menu primitive's tier moved `panelMenu` (z-61, a LOCAL
+  rung) → `systemAlert` (z-9999). The panel is body-level (portaled), so
+  z-61 painted BEHIND the mobile bottom nav (1000), the ALOA side panel
+  (2000) and every modal backdrop (3000) — menus opened near those
+  surfaces disappeared behind them on the Android WebView. systemAlert is
+  the same rung the classic ContextMenu rides; toasts stay above.
+- Clipping: DraftPro's three ribbon dropdowns (Watermark, Page #, Zoom)
+  were `absolute` INSIDE the ribbon's `overflow-x-auto` strip — the code
+  comment even claimed "fixed positioning via portal" but the markup
+  never did it. All three now ride the shared Menu primitive (portal to
+  body, measured clamp on all four sides, systemAlert tier, built-in
+  outside-click + Escape — the manual z-60 click-outside overlays
+  removed).
+- Audit note: QuickCapture's settings menu + Vox callout are
+  absolute-anchored but sit inside non-clipping containers (root
+  overflow-hidden only at view bounds) — left as-is this round.
+
+**Tests (68 new/updated assertions across 4 files):**
+- `tests/unit/round47Fixes.test.ts` (NEW, 10 pins): finally-close +
+  preview-clear + route-pop source contracts; ModalLayer promise-close
+  contract; inline-controls mount (exactly ONE collapse affordance, living
+  INSIDE the sidebar header slot, floating overlay absent; default mode
+  keeps it); inline collapse actually drives rail=56px; App/DocumentList/
+  PropertyManagerView wiring contracts; DraftPro `<Menu` ×3 + anchors
+  + zero old absolute panels/overlays.
+- `tests/unit/menuPrimitive.test.ts`: z-tier pins moved z-[61]→z-[9999] +
+  new APK-layering rung assertions (systemAlert > modal/sidePanel/
+  bottomNav; ≤ toast).
+- `tests/unit/round39Dom.test.ts`: the ⋮-menu block rewritten against
+  DocActionMenu — body-portal text, action firing, the icon-axis/
+  label-axis law (gap-3 + w-4 slots), Delete-last-in-danger, Link-to-
+  Matter-only-unassigned.
+- `tests/unit/splitResizable.test.ts`: untouched, still green (default
+  floating grammar is backwards compatible).
+
+**Gates (all green):** tsc 0 errors (baseline ceiling 87) · eslint 0
+problems (77 warnings, ratchet held) · vitest **4500 passed + 1 skipped**
+(was 4487 — +13 new tests) · design-tokens gray=0, slate/zinc counts
+net-zero, z-index literals 0 · ui-primitives total=2169 = baseline ·
+web build ✓ (29.6s) · `npx cap sync android` ✓.

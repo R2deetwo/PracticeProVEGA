@@ -520,6 +520,7 @@ const MainContent = React.memo(({ onToggleToolkit, isToolkitOpen, onCloseToolkit
                             resizable
                             storageKey="documents"
                             defaultMaster={420}
+                            collapseControlsInline
                             isDetailVisible={(view === 'documentDetail' && !!selectedId) || !!localPreviewDoc}
                             onCloseDetail={() => {
                                 if (localPreviewDoc) setLocalPreviewDoc(null);
@@ -554,6 +555,7 @@ const MainContent = React.memo(({ onToggleToolkit, isToolkitOpen, onCloseToolkit
                                 resizable
                                 storageKey="properties"
                                 defaultMaster={400}
+                                collapseControlsInline
                                 isDetailVisible={view === 'propertyDetail' && !!selectedId}
                                 onCloseDetail={() => navigateTo('properties')}
                                 sidebarContent={<React.Suspense fallback={<GenericSkeleton />}><PropertyManagerView contacts={matterState.contacts} onViewDetails={(id: string) => navigateTo('propertyDetail', id)} openModal={openModal} isCompact={true} /></React.Suspense>}
