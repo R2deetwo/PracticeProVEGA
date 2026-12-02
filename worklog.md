@@ -21634,3 +21634,126 @@ version.json: healthy, v1.0.951 / build-1367 / sha 0e12c08a — the shared
 dropdown standard, the ALOA top-row restructure (dead-center Vox, ⚙ always
 resting there, second headers gone), and the working Documents filters are
 LIVE on production.
+
+## Round 46 — The Documents workspace build: pane-measured chrome, resizable split panes, evidence-first acceptance (2026-12-03)
+
+**The owner's build prompt** (verbatim directive, executed in phases with one
+commit per phase): a fluid, resizable, Drive/Notion-like Documents
+workspace; clutter hidden; search with real width; every control visibly
+working; NO clipping ever — evidence-driven acceptance ("done" without
+pasted output is rejected), Playwright assertions (scrollWidth ≤
+clientWidth for the pane and all descendants at pane widths 300/360/420/
+560/720 × viewports 1280/1440/1920 light+dark), before/after screenshots at
+1280×800, 1440×900, 1920×1080, 390×852, and a video of the interactions.
+Hard rules held throughout: ratchets only moved down, no new variant="bare",
+no new dependencies, zero convex/ changes, no behaviour change to upload/
+move/rename/delete/permissions, APK keeps the same visual grammar
+(the handle/rail/pill are hidden md:* — mobile is untouched).
+
+### Phase 1 — pane-width-driven chrome (feat(documents), commit 1)
+
+- New `src/hooks/usePaneWidth.ts`: one ResizeObserver on the pane root;
+  0 until first observation (narrow-safe fallback), 0.5px snapping so
+  sub-pixel observer churn does not re-render, degrades to the narrow
+  fallback when ResizeObserver is absent.
+- DocumentsFileManager: the toolbar row/column switch, paddings, crumb
+  clamp and content padding all branch on the MEASURED pane width — the
+  `sm:flex-row` / `sm:px-4` / `sm:p-4` / `max-w-[36vw]` viewport variants
+  are GONE from the pane chrome (a 340px pane on a 1920px display must not
+  lay out like a 1920px canvas). Crumbs clamp at max-w-[42%] (pane-
+  proportional) + truncate; the breadcrumb bar's overflow-x-auto is now
+  backstop only.
+- fileManagerParts: GRID_COLS `sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`
+  (viewport) → `grid-cols-[repeat(auto-fill,minmax(210px,1fr))]` — the
+  column count is INTRINSIC to the pane; row card padding constant px-3.5.
+- Tests: tests/unit/paneWidth.test.ts — ResizeObserver-mocked hook
+  behavior (5) + source-contract pins (5): zero viewport variants in the
+  pane chrome, the hook drives the layout, auto-fill grid, comment-stripped
+  negative pins so prose never trips them.
+
+### Phase 2 — the resizable split pane (feat(shell), commit 429d1055)
+
+SplitMasterDetail gained the opt-in resizable master pane (props:
+resizable/storageKey/minMaster=300/maxMaster=720/defaultMaster=400):
+
+- Drag: 8px hit-area handle carrying a 1px divider line → 3px primary on
+  hover/drag, setPointerCapture, width applied via the `--master-w` CSS
+  variable on a requestAnimationFrame — zero React renders per frame.
+- Keyboard on role="separator": ←/→ ±16px, Shift ±64px, Home/End to the
+  bounds, Enter/double-click reset to default; aria-valuenow tracks width.
+- Rail: collapse to a 56px icon rail — the sidebar stays MOUNTED but
+  hidden (search text, folder path, scroll survive the round-trip).
+- Focus preview: master to 0px, detail full-width, floating "Show list"
+  pill at the split's bottom-left restores it.
+- Persistence `pp:split:<storageKey>` (try/catch — private mode never
+  breaks a view), clamped on load AND live: never above 60% of the
+  container, never wider than container − 360 (the detail pane never
+  starves), never below min. clampMasterWidth/loadStoredMasterWidth/
+  storeMasterWidth exported and unit-pinned.
+- Wired: Documents (storageKey="documents", default 420) + Properties
+  (storageKey="properties"). Matters/Contacts NOT opted in — pinned by
+  test; views that don't pass `resizable` keep the exact legacy fixed
+  widths.
+- New buttons are ui/ Button ghost/outline primitives — zero new raw
+  <button>, zero new variant="bare"; new colors via BORDER_STANDARD /
+  TEXT_MUTED tokens + new DIVIDER_HANDLE token (slate/zinc counters back
+  to the exact baseline).
+- Tests: tests/unit/splitResizable.test.ts (19): the clamp-law matrix,
+  persistence (malformed/throwing storage), the mounted grammar (handle
+  roles/values, keyboard steps, rail round-trip, focus preview + Show
+  list, persisted-width load, opt-in law), App.tsx wiring pins.
+
+### Phase 3 — evidence-first acceptance (fix(documents), commit 3a2aa55d)
+
+The Playwright harness (scripts/round46-evidence.cjs, demo-mode vite dev
+servers — the demo login is DEV-build-only — BEFORE = pre-round worktree
+on :5198, AFTER = this tree on :5199) did exactly its job: it caught TWO
+real bugs static gates cannot see, plus a latent time-bomb:
+
+1. **The 436px clip** at pane 300: the DocumentsFileManager root lacked
+   `min-w-0`, so its flex min-content floor (the toolbar cluster's 412px)
+   refused to shrink — 138px of overflow past a 300px master. Fixed with
+   `min-w-0 min-h-0` (the prompt's own grammar: min-w-0 on every flex
+   child holding text/controls).
+2. **The toolbar became the FLUID WRAP grammar**: flex-wrap row — search
+   `flex-1 min-w-[240px]` (a REAL width floor) | + New moved OUT of the
+   cluster (a primary action never lives inside a horizontal scroll strip;
+   it wraps to its own visible row) | secondary cluster (sort/view/My-All)
+   `flex-shrink-0 max-w-full overflow-x-auto` as backstop. One line when
+   the pane fits everything, wraps when it doesn't — no JS thresholds, no
+   viewport variants.
+3. **z-40 for the floating affordances**: the rail/focus-preview buttons
+   sat UNDER the pane's z-30 sticky header — present in the DOM but not
+   clickable (Playwright actionability caught it). Both now sit at the
+   z-40 local-chrome tier.
+4. **courtroomExtraction time-bomb defused**: extractDueDayKey now threads
+   the injected `now` into extractDatedMention (it defaulted to real
+   `new Date()`, so "file by the 1st of December" rolled to 2027 from
+   2026-12-03 onward — the full-suite gate found it).
+
+**Evidence, pasted literally (44/44 PASS; full log preserved at
+tmp/round46-evidence/console-log.txt, shots + video in the same dir):**
+
+- Matrix 30/30 — e.g. `PASS matrix light/1280x800/pane@720 — applied=614px
+  (law=614px, container=1024px, pageX=0)`, `PASS matrix dark/1440x900/
+  pane@720 — applied=710px (law=710px, container=1184px, pageX=0)`,
+  `PASS matrix dark/1920x1080/pane@300 — applied=300px (law=300px,
+  container=1664px, pageX=0)` — the 60% no-starvation clamp visibly
+  enforced (720 requested → 614/710 applied at the smaller containers),
+  pageX=0 everywhere, zero offenders (the audit distinguishes designed
+  truncation — truncate/line-clamp inside min-w-0 — from real control-cuts
+  and text-loss).
+- `PASS matrix apk 390x852 (mobile grammar) — paneW=390 (full-width),
+  pageX=0`.
+- Before/after shots at all four sizes (before paneW=380 fixed at desktop
+  widths vs after paneW=420 default; 390 full-width on both).
+- Video interactions, all PASS: `drag 420→wide→narrow — 614px → 310px`;
+  `keyboard + End + Enter reset — keys=406, end=614, reset=420`; `rail
+  56px round-trip — rail=56, back=420`; `focus preview 0px + Show list —
+  focus=0, back=420`; `width persisted to localStorage —
+  pp:split:documents=420`.
+
+**Gates (all green):** tsc 0/0 · eslint 0 problems · vitest **4487 passed
++ 1 skipped** (was 4456 — +31 new tests this round) · design-tokens
+gray=0, slate=11830/zinc=8718 exact baseline (net-zero additions) ·
+ui-primitives total=2169 = baseline (ratchet held).
