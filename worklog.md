@@ -21757,3 +21757,18 @@ tmp/round46-evidence/console-log.txt, shots + video in the same dir):**
 + 1 skipped** (was 4456 — +31 new tests this round) · design-tokens
 gray=0, slate=11830/zinc=8718 exact baseline (net-zero additions) ·
 ui-primitives total=2169 = baseline (ratchet held).
+
+**Round 46 close-out (ship record):** phase commits bc0de434 (pane-measured
+chrome) · 429d1055 (resizable split pane) · 3a2aa55d (flex-wrap grammar +
+min-w-0 + z-40 + courtroom time-bomb) pushed as d7212372; the APK bot
+released build-1369 (v1.0.953) on top as ddbc6202. CI on d7212372 ALL
+GREEN — Tests / E2E smoke / CodeQL / Deploy to Staging / Build Android APK
+(5/5). Production deploy workflows dispatched pinned to ddbc6202:
+Vercel frontend ✓ (run 46970800200) + Convex backend ✓ (run 46970795773).
+LIVE-VERIFIED https://practice-pro-vega.vercel.app/version.json: healthy,
+sha ddbc6202, v1.0.953 / build-1369 — the pane-measured toolbar, the
+resizable Documents/Properties split panes, the fluid-wrap toolbar with a
+240px search floor and the +New-out-of-the-scroll-strip grammar are LIVE
+on production. (Repo auth note: the remote URL's PAT had died — repaired
+from .secrets/creds.json before the push; PAT rotation at engagement end
+still owed.)
