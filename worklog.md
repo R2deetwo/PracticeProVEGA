@@ -21862,3 +21862,20 @@ problems (77 warnings, ratchet held) · vitest **4500 passed + 1 skipped**
 (was 4487 — +13 new tests) · design-tokens gray=0, slate/zinc counts
 net-zero, z-index literals 0 · ui-primitives total=2169 = baseline ·
 web build ✓ (29.6s) · `npx cap sync android` ✓.
+
+**Round 47 ship record:** fix commit 37042945 pushed to main; CI on it ALL
+GREEN — Tests ✓ / E2E smoke ✓ / CodeQL ✓ / Deploy to Staging ✓ / Build
+Android APK ✓ (5/5). The APK bot released build-1371 (v1.0.955) on top
+(66a9d53c + c6ea7a18). Production deploy workflows dispatched pinned to
+c6ea7a18: Vercel frontend ✓ (run 46981346629) + Convex backend ✓ (run
+46981341298). LIVE-VERIFIED https://practice-pro-vega.vercel.app/version.json:
+healthy, sha c6ea7a18, v1.0.955 / build-1371, APK healthy. Live-bundle
+confirmation: "Collapse list pane to rail" + "Focus preview — hide the list
+pane" ×2 in main (inline + default grammar), "Delete Permanently" +
+"Edit in DraftPro" in the DocumentList chunk (new close-on-finally delete
+flow + the compact ⋮ menu), Watermark/Page#/Zoom presets strings in the
+WordProcessor chunk (Menu-wired DraftPro ribbon), and the Menu primitive's
+z-[9999] systemAlert tier present in main — all four fixes are LIVE.
+(Repo auth note: the creds.json hunt script grabbed the wrong key on the
+first repair — fixed by setting creds.json['github'] exactly; PAT rotation
+at engagement end still owed.)
