@@ -290,6 +290,28 @@ describe('V3 — the matter status state machine (V-MATTER-1)', () => {
 // 1. MATTER CREATION AND ASSIGNMENT (acceptance #1)
 // ═══════════════════════════════════════════════════════════════════════════
 describe('V3 — matter creation and assignment through the REAL createItem', () => {
+    it('criminal matter creation strips representative-only party fields server-side', async () => {
+        const { ctx, tables } = makeWorld();
+        await call(createItem, ctx, {
+            table: 'matters',
+            data: {
+                id: 'cust-m-criminal',
+                title: 'Criminal Matter',
+                type: 'Criminal Defense',
+                stage: 'Intake',
+                parties: [
+                    { id: 'party-1', name: 'John Doe', role: 'Defendant', isRepresentative: true, capacity: 'Minor' },
+                ],
+            },
+            userEmail: 'lawyer@example.com',
+            sessionToken: 'tok-lawyer',
+        });
+        const created = tables.matters.find((m: any) => m.id === 'cust-m-criminal');
+        expect(created.parties).toEqual([
+            { id: 'party-1', name: 'John Doe', role: 'Defendant' },
+        ]);
+    });
+
     it('creation defaults to Active, records firmActivity and seeds stage history (V-MATTER-11/12)', async () => {
         const { ctx, tables } = makeWorld();
         (ctx as any).__tables = tables;

@@ -30,12 +30,14 @@ import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui';
 import { readWhisperPref, writeWhisperPref } from '../quickcapture/QuickCaptureView';
 import { getStartupViewPreference, setStartupViewPreference } from '../../utils/startupViewPreference';
 import { useAuth } from '../../contexts/AuthContext';
+import { useDocumentState } from '../../contexts/DocumentContext';
 
 import { Z_CLASS } from '../../overlays/constants';
 const AloaPanel: React.FC = () => {
     const { isPanelOpen, closePanel, panelInitialMode, panelInitialMatterId } = useAloa();
     const { dockedModalType, navigateTo, addToast } = useUI();
     const { currentUser } = useAuth();
+    const { documentState } = useDocumentState();
     const { light } = useHapticFeedback();
     const { confirm, ConfirmDialog } = useConfirm();
 
@@ -424,7 +426,21 @@ const AloaPanel: React.FC = () => {
                                     // tab carrying the composer's text; the
                                     // Court draft itself persists, so nothing
                                     // is lost either way.
+                                    const activeMatterId = panelInitialMatterId;
+                                    const processContext = (documentState.documents || [])
+                                        .filter(document =>
+                                            (document.matterId === activeMatterId || document.matter?.id === activeMatterId) &&
+                                            document.tag === 'originating-process' &&
+                                            document.aldiaReport,
+                                        )
+                                        .map(document => {
+                                            const report = document.aldiaReport!;
+                                            const process = report.processAnalysis;
+                                            return `Originating process: ${document.title}\nPreliminary ALDIA summary: ${report.summary}${process ? `\nExtracted details: ${JSON.stringify(process)}` : ''}\nVerify against the original filing; not a legal conclusion or confirmed deadline.`;
+                                        })
+                                        .join('\n\n');
                                     setCourtHandoff(seedText);
+                                    setCourtHandoff(processContext ? `${seedText}\n\n${processContext}` : seedText);
                                     setMode('capture');
                                 }}
                             />

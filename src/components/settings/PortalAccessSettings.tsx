@@ -413,7 +413,7 @@ const PortalSection: React.FC<{
     <div className="space-y-4">
       {/* Section header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
             {icon}
             {title}

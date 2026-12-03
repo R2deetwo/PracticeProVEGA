@@ -2940,6 +2940,30 @@ weeks ago instead of trusting the CI build logs and external advice.
 Pushed: 2135b46..42ff450 main -> main
 
 ---
+Task ID: 53
+Agent: GitHub Copilot App
+Task: Execute portal access, new-matter, and ALDIA process-aware specifications
+
+Work Log:
+- Resumed on feature branch `feat/portal-matter-aldia-pass` at base `a393b04`.
+- Part 1: updated the Vega client portal request-type configuration and the client default catalog; retained the resident/Property Owner portal section unchanged.
+- Part 2: stabilized litigation party sections at module scope, replaced party IDs with UUIDs, hid and cleared representative flags for Criminal matters, and added server-side stripping on create/update.
+- Part 3: added process-type selection and optional originating-process upload; added a non-blocking 15 MB upload/analysis flow, canonical document persistence, idempotent document IDs, post-matter ALDIA report updates, fill-empty-fields confirmation, and ALOA/ALOA Vox context.
+- Document integrity now accepts the same 15 MB limit as the originating-process upload; server validation and focused tests were updated.
+
+Verification:
+- Root `npx tsc --noEmit`: passed.
+- Convex `npx tsc -p convex --noEmit`: passed.
+- Focused Vitest: 80 tests passed across matter nomenclature, document integrity, and matter lifecycle.
+- `npm run lint`: passed; existing repository warnings remain.
+- Design-token ratchet: passed.
+- `npm run build`: passed.
+- Application audit: browser executable installed; rerun reached the local site but reported connection refused because no dev server was running. It did not verify routes.
+- Full Vitest suite: 4315 passed, 10 failed, 1 skipped; one suite failed to load (Android messaging service file absent). Remaining failures include repository source-contract baselines and pre-existing table/UI ratchets; court-mode and OriginatingProcessUpload source contracts were corrected in the final pass and targeted tests remain green.
+
+Not pushed or deployed: implementation is uncommitted pending final local gate review.
+
+---
 Task ID: 52
 Agent: Main Agent
 Task: APK FINALLY WORKS — root cause documented
