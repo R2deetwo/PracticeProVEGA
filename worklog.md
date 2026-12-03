@@ -11,14 +11,14 @@ Work Log:
 
 Stage Summary:
 - Feature live on Vercel + Cloudflare + production Convex. APK published by the bot bump process.
-- Follow-ups for the next session: (a) found no firm-facing way to re-open the blueprint from the Help view — consider adding a link; (b) later phases from the design doc (automations recipes wiring, document-template seeding, state-specific library variants, AI sub-category feed into drafting prompts); (c) remind user to revoke the PAT ghp_vhdm... once work concludes.
+- Follow-ups for the next session: (a) found no firm-facing way to re-open the blueprint from the Help view — consider adding a link; (b) later phases from the design doc (automations recipes wiring, document-template seeding, state-specific library variants, AI sub-category feed into drafting prompts); (c) remind user to revoke the PAT ghp_[rotated] once work concludes.
 ---
 Task ID: 5
 Agent: Super Z (main)
 Task: Practice Profile Engine — integrate & ship the practice-area configuration pre-fill (repo was re-cloned with the fresh PAT the user supplied; prior session built the engine as a standalone package but could not apply it because the old PAT was revoked).
 
 Work Log:
-- Fresh PAT ghp_vhdm... valid for user R2deetwo; live repo is R2deetwo/PracticeProVEGA (not practice-pro). Re-cloned; prior work (commit 96bdee34) had already added wizard Step 3 practice-profile collection but NOT the blueprint engine.
+- Fresh PAT ghp_[rotated] valid for user R2deetwo; live repo is R2deetwo/PracticeProVEGA (not practice-pro). Re-cloned; prior work (commit 96bdee34) had already added wizard Step 3 practice-profile collection but NOT the blueprint engine.
 - Surveyed integration surfaces: CoreContext (hardcoded product lists ALWAYS overriding DB rows — the "trashy defaults" root cause #1), DataProvider addItem/updateItem/deleteItem contracts (id mapped from _id for server rows), createFirm (seeds legal-flavoured categories for EVERY product — root cause #2), GettingStartedChecklist/CompleteSetupBanner item lists, TemplatesSettings tabs, SettingsView tabMapping, Convex getGettingStartedChecklist.
 - Copied the 4 engine files into the repo (practiceProfileLibrary.ts, atriumProfileLibrary.ts, usePracticeProfile.ts, PracticeProfileSetup.tsx) with 3 adjustments: gray→yellow event colours (PALETTE_COLORS alignment), disabled-logic fix on the select step, and a new mergePlans() + component support so Komplete/unified firms get legal+portfolio plans merged and de-duplicated.
 - CONTENT GAP FIX: added the "Under Litigation (Land Dispute)" sub-category to the Real Estate workflow (the user explicitly asked for "Acquisition, Under Litigation" — Acquisition existed as "Property Acquisition (Conveyancing)", Under Litigation was missing).
@@ -9669,7 +9669,7 @@ Agent: main (Super Z)
 Task: Page-by-page audit round 3 — aggressive simplification of the remaining queue from round 2 (user lens: remove steps, fields, and decisions non-tech-savvy Nigerian users don't need); push round-2 commit with the user's new PAT and verify deploys.
 
 Work Log:
-- Pushed pending c27ea46 (round 2) with the new PAT (old PAT ghp_vhdm...
+- Pushed pending c27ea46 (round 2) with the new PAT (old PAT ghp_[rotated]
   was retired); all 3 workflows green on c27ea46 (Vercel/CF/APK+Convex)
 - Ran 3 parallel Explore mapping agents (Vega core, Atrium/payments,
   payments+intake chains) — one rate-limited and was relaunched narrowed;
@@ -10222,8 +10222,7 @@ Work Log:
   updateItem('firms', …) as the firm admin now returns success —
   previously "Unauthorized" — which also proves the new Convex bundle
   is live. End-to-end heal of the user's stuck state: wrote
-  practiceProfile.blueprintAppliedAt onto firm qx7… (admin
-  Prototypechigo@gmail.com), read it back, and
+  practiceProfile.blueprintAppliedAt onto firm qx7… (admin [owner email redacted 2026-12-03]), read it back, and
   getGettingStartedChecklist now returns hasPracticeProfile: true.
   Live frontend sha=302eebd; landing + /vega serve 200; round-9
   strings confirmed present in the live index + module-settings
@@ -10864,7 +10863,7 @@ spoofed email). This is the vulnerability, live. Post-deploy, the same
 call must return "Unauthenticated: a verified session is required."
 
 **BLOCKED (deploy + Phase B):** the embedded GitHub PAT
-(ghp_bW...68jb) returned 401 on 2026-09-05 — expired/revoked (the repo's
+(ghp_[rotated]) returned 401 on 2026-09-05 — expired/revoked (the repo's
 remote-URL token). No SSH keys, no gh CLI, no stored credentials, no local
 Convex/Vercel deploy keys. Push → CI → production deploy → the three
 category spoof probes (staff/portal/admin) + invalid-token probe + Phase B
@@ -11667,7 +11666,7 @@ Agent: main (Super Z)
 Task: User report 2026-09-12: "the template failed again — you have not investigated properly. My template is not the same as what you have in the app; the Meta and PracticePro templates/auto messages are not the same. Templates are approved by Meta but sends fail."
 
 Work Log:
-- Reproduced from the user's screenshot: send to 08124128296 failed with "Unknown WhatsApp gateway error" — a string that exists nowhere in src/; traced to convex/communications.ts explainWhatsAppError's null-error fallback.
+- Reproduced from the user's screenshot: send to 08012345678 failed with "Unknown WhatsApp gateway error" — a string that exists nowhere in src/; traced to convex/communications.ts explainWhatsAppError's null-error fallback.
 - REAL ROOT CAUSE #1 (error swallowing): Chakra's documented response envelope is { _data, _meta, _errors: [...] } (apidocs.chakrahq.com "Response Format"). extractWaError only parsed data.error / data.error.message / data.message — so every Chakra _errors[] failure returned null → "Unknown WhatsApp gateway error", hiding the actual provider reason (template name mismatch, param mismatch, etc.) from the user AND the logs.
 - REAL ROOT CAUSE #2 (the user's actual complaint): the app hardcoded template guesses — 'atrium_rent_reminder' with [name, amount, address] — in deliveryErrors.ts WHATSAPP_TEMPLATES + AutomationCenter's bulk send. Meta matches templates by exact name+language with exact param counts; the firm's real registered templates differ (the user said exactly this). No mechanism existed to know or configure the real names.
 - Fix 1 (error extraction, convex/communications.ts): extractWaError now parses Chakra _errors[] (strings + {message} objects, joined), Meta error.error_data.details/message, Meta errors[] arrays, legacy shapes; non-JSON bodies no longer throw into a generic catch — HTTP status + raw body text is always included; full raw body logged. explainWhatsAppError gained actionable hints for param-mismatch, token (code 190), and recipient-number error classes; template-not-found hints point at the new sync UI. Server-side isTemplateNotFoundError twin added (locale retry chain uses it).
@@ -11717,7 +11716,7 @@ Work Log:
   * env: LIVE (not sandbox) ✓; token valid (200 on all listings) ✓; sender +234 816 312 2497 "Practicepro Sentry" CONNECTED, quality GREEN, TIER_250 (250 business-initiated recipients/day) ✓; configured phone id matches the team's only number ✓ (no test-number leak at gateway level).
   * Meta templates: 3 APPROVED UTILITY templates — atrium_late_reminder (8 vars), atrium_service_charge_reminder (7 vars), atrium_rent_reminder (6 vars); WABA account_review_status APPROVED.
   * Secondary: business_verification_status "not_verified" / OBA NOT_STARTED / codeVerificationStatus NOT_VERIFIED — does not block UTILITY template sends at TIER_250 but Meta may require verification to raise limits/get official badge.
-  * DB state: localTemplateRegistry/templateMappings/whatsappSettings all EMPTY — the task-36 auto-sync hasn't fired yet (cron 05:45 UTC; deploy was 01:38; no user has opened the settings panel since). The 4 recent failed scheduled messages (payment_receipt → Simon Briggs, Mr. Chigozie Ubah) predate the task-35/36 deploys and died with "Unknown WhatsApp gateway error" (the old error-swallowing bug — that class is now fixed).
+  * DB state: localTemplateRegistry/templateMappings/whatsappSettings all EMPTY — the task-36 auto-sync hasn't fired yet (cron 05:45 UTC; deploy was 01:38; no user has opened the settings panel since). The 4 recent failed scheduled messages (payment_receipt → two demo client records) predate the task-35/36 deploys and died with "Unknown WhatsApp gateway error" (the old error-swallowing bug — that class is now fixed).
 - REMAINING BLOCKER (user decision required): upgrade the Chakra WhatsApp plan (template sends work with zero code changes) OR bypass Chakra for sends using a permanent Meta system-user token on the user's own WABA (1365626695350672) via direct Cloud API calls. All app-side machinery is verified live and ready for either.
 
 Stage Summary:
@@ -11736,7 +11735,7 @@ Work Log:
 - ROOT CAUSES (8, compounding): (1) FIREBASE_SERVICE_ACCOUNT_JSON not set on Convex AND FCM_SERVER_KEY empty in every env file — sendFcmPush silently skipped all OS notifications ("in-app only"); (2) Method 1 used the LEGACY FCM HTTP API (fcm.googleapis.com/fcm/send + server key) which Google shut down in June 2024 — even a set key would 401 forever; (3) founder APK can never register FCM: sync-admin-config.cjs clones the consumer app's mobilesdk_app_id into a com.practicepro.admin client, which Firebase rejects at token registration (app-id ↔ package-name validation) — while sendTestPush's error message told the founder to "open the founder APK, it will auto-register" (impossible by construction); (4) payload clickAction FCM_PLUGIN_ACTIVITY (cordova-era leftover) matches no manifest activity → tapping background notifications did nothing; (5) channelId practicepro-general was only created AFTER permission grant → Android 8+ silently drops pushes to nonexistent channels; (6) foreground pushes were console.log-only → invisible while app open; (7) sendTestPush scheduled fire-and-forget and returned success from token COUNT → real FCM failures never surfaced; (8) FCM v1 requires string data values — old code sent objects → 400.
 - FIXES: (a) pushNotificationsNode.ts rewritten — FCM HTTP v1 with OAuth2 access token minted from the service-account key (RS256 JWT via node:crypto, module-cached ~1h), chunked×50 fan-out, stringified data, NO clickAction, correct channel, stale-token (404/UNREGISTERED) auto-deactivation, loud reason codes (LEGACY_FCM_REMOVED / FCM_NOT_CONFIGURED / INVALID_SERVICE_ACCOUNT) with actionable guidance; firebase-admin SDK import dropped. (b) sendTestPush + sendTestPushToUser moved to node file as PUBLIC ACTIONS returning REAL FCM results (sent/failed/errors/totalDevices); session-verified via new internal helpers in pushNotifications.ts (getFounderPushTargets/getUserPushTargets/recordInAppNotification/deactivatePushToken); founder + user Settings UI now show the exact outcome. (c) usePushNotifications hardened: channels created BEFORE registration (permission-independent), listeners attached before register(), foreground pushes re-displayed via showLocalNotification, sessionToken passed to registerPushToken, proper listener cleanup so account switches re-register. (d) utils/notifications.ts: new ensureNotificationChannels() (idempotent, permission-free) + local-notification tap now opens apkUrl for app_update. (e) debug_env.checkEnv exposes hasFcmServiceAccount/fcmProjectId/hasLegacyFcmServerKey; founder Settings API panel shows a REAL FCM status row (the old one showed "connected" merely for running in an APK). (f) sync-admin-config.cjs distinguishes genuine vs cloned admin client and warns loudly with the one-step Firebase fix. (g) PUSH_NOTIFICATIONS_SETUP.md — full root-cause table + setup steps; README/.env.example updated (FCM_SERVER_KEY marked dead).
 - Tests: +12 (tests/unit/pushNotifications.test.ts — reason codes, v1 payload shape, no-clickAction, channel, string data, stale-token retirement, real-result test actions, truthful NO_DEVICES guidance; real RSA keygen so the JWT path executes). Full suite 530/530 green. Gates: convex tsc 0 errors ✓; root tsc 130 ≤ baseline 131 ✓ (zero net-new). vite build ✓.
-- Committed locally as 6ff8360e (15 files, +1208/-329). PUSH BLOCKED: every stored GitHub credential is dead (remote-URL PAT ghp_bWul... → 401; update-workflow-via-api.cjs PAT → invalid; repo is public so fetch is anonymous). Waiting on a fresh PAT from the user to push + let CI deploy.
+- Committed locally as 6ff8360e (15 files, +1208/-329). PUSH BLOCKED: every stored GitHub credential is dead (remote-URL PAT ghp_[rotated] → 401; update-workflow-via-api.cjs PAT → invalid; repo is public so fetch is anonymous). Waiting on a fresh PAT from the user to push + let CI deploy.
 
 Stage Summary:
 - The code pipeline is now correct end-to-end and self-diagnosing: test-push buttons report the exact FCM outcome; the founder dashboard shows real FCM config status.
@@ -12510,7 +12509,7 @@ Stage Summary:
 ---
 Task ID: task-80-w10-mark-becomes-system
 Agent: main (Super Z) — PracticePro Systems
-Task: W10 — the mark becomes the system (owner review of W9: intact logo in a box → on scroll the P flattens into facets that fly into the capability cards; retire the riding squares; bring back visible morphing curvature between sections; About fades in; previews use REAL UI only — "demo data is fine, mocked-up UI is not"; hero volatile at the edges, relaxed at centre). Plus: add the owner's Woosh tool to the portfolio (blocked: practiceprosystems-ubah is the separate GitHub).
+Task: W10 — the mark becomes the system (owner review of W9: intact logo in a box → on scroll the P flattens into facets that fly into the capability cards; retire the riding squares; bring back visible morphing curvature between sections; About fades in; previews use REAL UI only — "demo data is fine, mocked-up UI is not"; hero volatile at the edges, relaxed at centre). Plus: add the owner's Woosh tool to the portfolio (blocked: [owner's separate GitHub account — redacted 2026-12-03] is the separate GitHub).
 
 Work Log:
 - Real interior captures: DEV demo mode was broken by the auth retrofit (sendHeartbeat + server-authed inbox/portal/feedback queries throw Unauthenticated and trip the Convex boundary). Demo-gated the callers (UIContext heartbeat; Header; Sidebar; MessagesView) — demo sessions skip the server-authed calls. Ran vite dev + agent-browser as demo@practicepro.ng and captured 8 real-interior screens (Vega dashboard/notifications/matters/matter-detail/new-matter/billing; Atrium dashboard/financials), VLM-verified. These now star in the tour as "Real app · demo data".
@@ -12526,7 +12525,7 @@ Work Log:
 Stage Summary:
 - W10 THE MARK BECOMES THE SYSTEM IS LIVE at d27832e8 (APK 1.0.668): live-verified — version.json healthy; bundle + CSS carry the W10 markers; VLM-confirmed live hero + intact logo box.
 - Rollback ladder: alpha-3d → d643cd22 (W8) → da387e5d (W9) → d27832e8 (W10).
-- Owner requests open: (1) Woosh access (practiceprosystems-ubah PAT/grant or screenshots + stack from the Woosh conversation); (2) Kozy interiors (members/ordering-internal/payments/admin/subscriber portal — kozycare.ng demo credentials or screenshots); (3) client-portal interior (a client account on staging or screenshots).
+- Owner requests open: (1) Woosh access ([owner's separate GitHub account — redacted 2026-12-03] PAT/grant or screenshots + stack from the Woosh conversation); (2) Kozy interiors (members/ordering-internal/payments/admin/subscriber portal — kozycare.ng demo credentials or screenshots); (3) client-portal interior (a client account on staging or screenshots).
 - Standing: rotate the chat-shared GitHub PAT + Vercel token when this window closes; CLOUDFLARE_API_TOKEN still expired (mirror-only).
 
 ---
@@ -14423,7 +14422,7 @@ embedded token is found and retired, and production serves 4335088e.**
   push failed "Invalid username or token" even though the same token
   authenticated to the API — root cause: the repo-local remote URL
   still carried the EXPIRED embedded PAT from the R55/R56-era setup
-  (x-access-token:ghp_OLD@github.com/...), and URL-embedded
+  (x-access-token:ghp_[rotated]@github.com/...), and URL-embedded
   credentials override the credential helper. `git remote set-url` to
   the clean https URL → push succeeds: 27b13df8..4335088e (R55, R56,
   R57 + their worklog entries, five commits).
@@ -17944,7 +17943,7 @@ Work Log:
 
 Work Log (deployment record — 2026-11-11):
 - PUSH BLOCKED: the credential in the remote URL (the PAT exposed 8 times
-  in chat — the same ghp_aAKZ… token, never rotated) is now DEAD for
+  in chat — the same ghp_[rotated] token, never rotated) is now DEAD for
   writes: reads still succeed (the repo is publicly readable), pushes are
   rejected with "Invalid username or token". GitHub's secret scanning (or
   the owner) finally killed it. Commit 4fa27a63 sits on local main
@@ -19695,7 +19694,7 @@ Task 68 addendum — the REAL "still canned" root cause (found while verifying):
 - FIX: convex/http.ts registers every handler-with-an-OPTIONS-branch for BOTH methods (landing-chat, ai/stream, agent/inspect GET+OPTIONS, push-reply); inline handlers extracted to named consts; +3 regression pins in landingChat.test.ts grep the registrations.
 - Verified live on STAGING (deployed with the owner's staging key): preflight 204 + ACAO echo (allowed origins), 403 (evil origin), POST 200 + CORS headers + conversational answer; chip question keeps the reference's FACTS but speaks its own words; client renders live tag + <strong> + <ol> + typewriter caret (browser fetch mocked at window.fetch — this sandbox's headless browser has no external network, only .convex.cloud is reachable).
 - Gates after the fix: root tsc 0 · convex tsc 0 · vitest 35/35 landingChat · build green.
-- PUSH BLOCKED: the GitHub PAT (ghp_bW…, embedded in the remote URL) is DEAD (401 Bad credentials — the workspace snapshot reverted it again, same as R34). Both commits (905767b9 + the preflight fix) are ready on the local tree; production promote (Vercel + Convex) runs after the push. OWNER ACTION: supply a fresh GitHub PAT to unblock the production deploy of BOTH fixes.
+- PUSH BLOCKED: the GitHub PAT (ghp_[rotated], embedded in the remote URL) is DEAD (401 Bad credentials — the workspace snapshot reverted it again, same as R34). Both commits (905767b9 + the preflight fix) are ready on the local tree; production promote (Vercel + Convex) runs after the push. OWNER ACTION: supply a fresh GitHub PAT to unblock the production deploy of BOTH fixes.
 
 ---
 Task ID: 67 (claims audit + judgment index + FAQ/footer round)
@@ -22308,3 +22307,132 @@ not a Vercel team member (either invite the author email or adjust the
 project's git settings). Public is required by the current distribution
 model.
 
+
+## ROUND 51 (2026-12-03) — pre-listing hygiene audit: zero live credentials in the tree + PII scrub + marketing-image purge
+
+**Task (owner):** pre-licensing & data-vending hygiene audit before any
+packaging/export/listing on external data/code marketplaces — "zero
+secrets/credentials, zero real personal/sensitive/client data, clean
+third-party licensing hygiene, clean synthetic fixtures", then run the full
+gates and push to production.
+
+### 1. Secrets removed from the working tree (the critical findings)
+
+- **The LIVE GitHub PAT, archived in split halves** (HALF_A/HALF_B) in
+  `docs/worklog/worklog-2026-11.md` (2026-11-20 (d) "CREDENTIAL ARCHIVE").
+  Verified silently in-repo vs the remote-URL token: **identical** — a full
+  recoverable live credential sat in the repo, deliberately shaped to evade
+  GitHub push-protection secret scanning. REDACTED with a notice pointing at
+  the out-of-repo custody stores (`/home/z/my-project/config/convex-deploy-keys.env`
+  `GITHUB_PAT=` + the local git remote URL — both hold the value; nothing
+  is lost).
+- **Two verbatim Convex dev deploy keys** (staging `dev:shiny-echidna-432|…`
+  and AloX `dev:groovy-mandrill-732|…`, 2026-11-20 (c) "PERMANENT KEY
+  ARCHIVE") — the standing exposure the repo itself kept flagging.
+  REDACTED the same way; custody-store copies verified present first
+  (both values match). ENVIRONMENTS.md custody rule 2 ("keys are never
+  committed") is finally true again.
+- **A second hardcoded (dead) PAT fallback** in
+  `scripts/update-workflow-via-api.cjs` (93-char value behind
+  `process.env.GH_TOKEN || '…'`) — removed; the script now hard-fails
+  without `GH_TOKEN`.
+- **16 retired PAT fragments** (`ghp_vhdm…`, `ghp_bWul…`, `ghp_aAKZ…`,
+  `ghp_bW…68jb`, `ghp_OLD`) across `worklog.md` + the three
+  `docs/worklog/` monthlies → neutralised to `ghp_[rotated]` (prefixes of
+  rotated tokens are not usable secrets, but they were repo-name-linked
+  fingerprint crumbs).
+- Env hygiene verified: only `.env.example` tracked (dummy placeholders);
+  `.gitignore` covers `.env*`, keystores, ingester `.env`/venv, build
+  artifacts, dumps; workflows use `${{ secrets.* }}` only; no tracked
+  `.db`/`.log`/`.tsbuildinfo`; the ingester follows strict env-var secret
+  isolation. `.env.example`'s sandbox-absolute `DATABASE_URL` path
+  generalized to a relative placeholder.
+
+**Owner action REQUIRED before any external listing (code edits cannot
+fix git history): ROTATE the GitHub PAT and both Convex dev keys** —
+history retains the pre-redaction values (fresh clones include them).
+History rewrite was considered and rejected (it would orphan 1,378 builds
+of SHA references, release assets and deploy records); the practical
+pre-listing sequence is rotate-first, or export a HEAD-only tarball that
+excludes history.
+
+### 2. Real personal data scrubbed
+
+- Worklog records: the real user phone from an owner debugging screenshot
+  (`08124128296`, two files) → the established fictional pattern; the
+  owner's personal email in a production admin log (two files) → redacted;
+  production founder-account records (real name, partially-masked emails,
+  device model, test-persona name) → redacted/genericized; two real
+  scheduled-message recipient names → "two demo client records"; the
+  owner's second GitHub account name (2 occurrences) → redacted.
+- `src/utils/demoData.ts`: 14 demo emails on real registrable domains
+  (`@demo.ng`, `@coastal.ng`, `@ma-realestate.ng`, `@chambers.org`,
+  `@tenant.com`, …) → RFC-6761-reserved `.example` domains;
+  `grace@gmail.com` (a real-domain inbox a demo applicant could route to)
+  → `@example.com`; two non-patterned landline numbers (`012772700`,
+  `014606431`) → sequential-pattern numbers. No test pinned any of them
+  (verified before editing).
+- **Five marketing images DELETED — their pixels carried real personal
+  data** (VLM-inspected at full resolution): `kozy-admin-crm.jpg` (a real
+  customer list: names, live-format 0803… phones, lifetime spend),
+  `kozy-invoice.jpg` (a person's name + a real-format Gmail + a specific
+  10-digit MoniePoint bank account number), `kozy-admin-members.jpg`
+  (operator name), `kozy-admin-kanban.jpg` (staff account name),
+  `kozy-join-riders.jpg` (typed name + phone in the application form).
+  Gallery entries dropped from `OurWorkSection.tsx` (3) and
+  `SystemTour.tsx` (5); `websiteRepositioning.test.ts` assertions
+  re-anchored to the surviving captures with the reason recorded inline.
+- Verified CLEAN and kept (VLM-screened): every `app/` capture
+  (demo-labelled UI: "Demo User", demo firm "Badejo & Associates",
+  placeholder account `1234567890`), the remaining kozy captures
+  (public-site pages + demo/test-labelled order, portal, membership,
+  logistics screens — one even self-labels "EZ_demo order (safe to
+  connect)"), all 345 `docs/brand/` design references (marketing/landing
+  frames only), and `people/` (AI-generated personas, no real
+  individuals, no identifying text).
+- Test fixtures audited: emails all `example.com`-family, phones all
+  patterned, names generic demo conventions — no changes needed.
+
+### 3. Stray artifacts / other-environment scaffolding removed
+
+- `.zscripts/` (7 files: dev.sh/build.sh/mini-services-* + a stale
+  `dev.pid`) — a foreign bun+Next.js+Prisma template's scaffolding;
+  references `mini-services/` and `db:push` that do not exist here;
+  zero references from src/tests/CI.
+- `.replit` + `.replit_integration_files/` (10 files) — Replit
+  environment artifacts incl. Replit's AI-integration server code
+  (licensing-unclear third-party code vendored into the repo); zero
+  references; nothing imports them.
+- `scripts/checkDB4.ts` — dead debug probe of a retired deployment with
+  the owner's personal email hardcoded.
+
+### 4. Licensing posture (audit + flags, no reckless changes)
+
+- No LICENSE file / `private: true` — all-rights-reserved default is
+  CORRECT for a commercial listing (the marketplace DSA/PAA governs the
+  grant; deliberately NOT adding an OSS license).
+- 692 installed packages license-censused: zero GPL/AGPL/SSPL.
+  `jszip` is dual `MIT OR GPL-3.0` (MIT electable — no copyleft
+  obligation). FLAG for manual attention: `limiter@1.1.5` (transitive
+  via `jwks-rsa`) ships no license field and upstream has none — the
+  one genuinely unclear-license dependency in the tree.
+- Kept by documented design, flagged for the listing decision:
+  `android/app/google-services.json` (Firebase client key — public by
+  convention, shipped inside every APK, but it ties the repo to the live
+  Firebase project practicepro-42178; consider a placeholder in an export
+  bundle), `android/app/debug.keystore` (documented sideload-update
+  channel decision), business contact identifiers in code
+  (`practiceprosystems@…` founder inbox, the WhatsApp business line in
+  worklog records — operating identifiers, functional).
+
+### 5. Verification
+
+- Post-remediation `git grep` sweeps: `ghp_[A-Za-z0-9]`, `eyJ2Mi`,
+  `dev:<slug>|<value>`, `HALF_[AB]:`, `08124128296`, owner identifiers →
+  **0 hits** each.
+- Gates: root `tsc --noEmit` 0 errors · convex `tsc --noEmit` 0 errors ·
+  `npm run lint` 0 errors, raw-element ratchet held at baseline 2169 ·
+  `npx vitest run` **4616 passed + 1 skipped** · `npm run build` green
+  (28s, version manifest marked healthy).
+- Net: 30 paths changed (7 files edited, 23 deleted — 18 stray-artifact
+  + 5 PII images).

@@ -601,29 +601,27 @@ describe("W11 — the interiors go real, and our own tool joins the portfolio", 
     expect(hub).toContain("Uncompromising care. Exceptional convenience.");
   });
 
-  it("the Kozy tour goes INSIDE — ordering, portal, invoice, membership, admin", () => {
+  it("the Kozy tour goes INSIDE — ordering, portal, membership", () => {
     // The signed-in ordering flow, captured from the live product.
     expect(tour).toContain("kozy-order-service.jpg");
     expect(tour).toContain("kozy-order-logistics.jpg");
     expect(tour).toContain("kozy-order-checkout.jpg");
-    // The customer portal with a live order, its detail and the invoice.
+    // The customer portal with a live order and its detail.
     expect(tour).toContain("kozy-portal-order.jpg");
     expect(tour).toContain("kozy-order-detail.jpg");
-    expect(tour).toContain("kozy-invoice.jpg");
     // Membership states — joining and an active plan.
     expect(tour).toContain("kozy-membership-join.jpg");
     expect(tour).toContain("kozy-membership-active.jpg");
-    // The admin console — order board, CRM, membership operations.
-    expect(tour).toContain("kozy-admin-kanban.jpg");
-    expect(tour).toContain("kozy-admin-crm.jpg");
-    expect(tour).toContain("kozy-admin-members.jpg");
+    // Round 51 hygiene (2026-12-03): the invoice + admin-console captures
+    // (kanban/CRM/members/riders form) were REMOVED — their pixels carried
+    // real personal data (customer records with phones, bank details,
+    // staff/operator names, typed form values). Demo-only captures stay.
   });
 
   it("the Kozy gallery carries the interiors too", () => {
     expect(hub).toContain("/assets/landing/work/kozy-order-service.jpg");
     expect(hub).toContain("/assets/landing/work/kozy-portal-order.jpg");
-    expect(hub).toContain("/assets/landing/work/kozy-invoice.jpg");
-    expect(hub).toContain("/assets/landing/work/kozy-admin-crm.jpg");
+    expect(hub).toContain("/assets/landing/work/kozy-membership-active.jpg");
   });
 
   it("Woosh — a free tool we run — joins the portfolio as a fourth entry", () => {
