@@ -3943,7 +3943,7 @@ Work Log:
 - Updated convex/_generated/api.d.ts for the new module (committed generated file pattern).
 - Gates: convex tsc 0 errors; vitest 311/311; root tsc 128 = baseline; identity audit PASS.
 - Pushed 6c06f181 → origin/main (bot bumped to v1.0.572, main now a09a1a2b); tests job SUCCESS; dispatched production promote run 34665349400 — Vercel+Convex job SUCCESS (Cloudflare mirror job fails on the standing expired CLOUDFLARE_API_TOKEN, unrelated).
-- Dispatched WhatsApp Live Test workflow (run 34665527888) with test_phone=2348124128296 (the originally-failed recipient) — SUCCESS run, full raw output captured.
+- Dispatched WhatsApp Live Test workflow (run 34665527888) with test_phone=2348•••••96 (a real user number, redacted in round 52) — SUCCESS run, full raw output captured.
 - FINDINGS (raw, verbatim):
   * ROOT CAUSE OF ALL FAILED SENDS — Chakra HTTP 402: {"_data":[],"_errors":["Template Message sending is disabled. You need to upgrade to a paid plan. Upgrade link - https://app.chakrahq.com/admin/billing/chakra-whatsapp-upgrade"]}. The current Chakra plan allows session (free-form, 24h window) messages ONLY — explains why messages worked 10 months ago (free-form) and why every template send fails now. CODE IS NOT BROKEN: template resolution, payload, var count, auth all validated by the live test; Chakra's billing gate rejects the send before Meta sees it.
   * env: LIVE (not sandbox) ✓; token valid (200 on all listings) ✓; sender +234 816 312 2497 "Practicepro Sentry" CONNECTED, quality GREEN, TIER_250 (250 business-initiated recipients/day) ✓; configured phone id matches the team's only number ✓ (no test-number leak at gateway level).

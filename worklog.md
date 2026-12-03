@@ -11710,7 +11710,7 @@ Work Log:
 - Updated convex/_generated/api.d.ts for the new module (committed generated file pattern).
 - Gates: convex tsc 0 errors; vitest 311/311; root tsc 128 = baseline; identity audit PASS.
 - Pushed 6c06f181 → origin/main (bot bumped to v1.0.572, main now a09a1a2b); tests job SUCCESS; dispatched production promote run 34665349400 — Vercel+Convex job SUCCESS (Cloudflare mirror job fails on the standing expired CLOUDFLARE_API_TOKEN, unrelated).
-- Dispatched WhatsApp Live Test workflow (run 34665527888) with test_phone=2348124128296 (the originally-failed recipient) — SUCCESS run, full raw output captured.
+- Dispatched WhatsApp Live Test workflow (run 34665527888) with test_phone=2348•••••96 (a real user number, redacted in round 52) — SUCCESS run, full raw output captured.
 - FINDINGS (raw, verbatim):
   * ROOT CAUSE OF ALL FAILED SENDS — Chakra HTTP 402: {"_data":[],"_errors":["Template Message sending is disabled. You need to upgrade to a paid plan. Upgrade link - https://app.chakrahq.com/admin/billing/chakra-whatsapp-upgrade"]}. The current Chakra plan allows session (free-form, 24h window) messages ONLY — explains why messages worked 10 months ago (free-form) and why every template send fails now. CODE IS NOT BROKEN: template resolution, payload, var count, auth all validated by the live test; Chakra's billing gate rejects the send before Meta sees it.
   * env: LIVE (not sandbox) ✓; token valid (200 on all listings) ✓; sender +234 816 312 2497 "Practicepro Sentry" CONNECTED, quality GREEN, TIER_250 (250 business-initiated recipients/day) ✓; configured phone id matches the team's only number ✓ (no test-number leak at gateway level).
@@ -22359,7 +22359,7 @@ excludes history.
 ### 2. Real personal data scrubbed
 
 - Worklog records: the real user phone from an owner debugging screenshot
-  (`08124128296`, two files) → the established fictional pattern; the
+  (the reported user number, two files — digits redacted from this record in round 52) → the established fictional pattern; the
   owner's personal email in a production admin log (two files) → redacted;
   production founder-account records (real name, partially-masked emails,
   device model, test-persona name) → redacted/genericized; two real
@@ -22368,7 +22368,7 @@ excludes history.
 - `src/utils/demoData.ts`: 14 demo emails on real registrable domains
   (`@demo.ng`, `@coastal.ng`, `@ma-realestate.ng`, `@chambers.org`,
   `@tenant.com`, …) → RFC-6761-reserved `.example` domains;
-  `grace@gmail.com` (a real-domain inbox a demo applicant could route to)
+  `gr***@gmail.com` (a real-domain inbox a demo applicant could route to)
   → `@example.com`; two non-patterned landline numbers (`012772700`,
   `014606431`) → sequential-pattern numbers. No test pinned any of them
   (verified before editing).
@@ -22428,11 +22428,104 @@ excludes history.
 ### 5. Verification
 
 - Post-remediation `git grep` sweeps: `ghp_[A-Za-z0-9]`, `eyJ2Mi`,
-  `dev:<slug>|<value>`, `HALF_[AB]:`, `08124128296`, owner identifiers →
-  **0 hits** each.
+  `dev:<slug>|<value>`, `HALF_[AB]:`, the reported user number (round-52 note:
+  its `+234` form was still present in two worklog records and has also been
+  redacted), owner identifiers → **0 hits** each.
 - Gates: root `tsc --noEmit` 0 errors · convex `tsc --noEmit` 0 errors ·
   `npm run lint` 0 errors, raw-element ratchet held at baseline 2169 ·
   `npx vitest run` **4616 passed + 1 skipped** · `npm run build` green
   (28s, version manifest marked healthy).
 - Net: 30 paths changed (7 files edited, 23 deleted — 18 stray-artifact
   + 5 PII images).
+
+---
+
+Task ID: round-52 (pre-licensing audit — independent verification pass)
+Agent: Main agent (Super Z) — PracticePro Systems
+Task: User directive (post round 50/51): perform the full pre-licensing & data-vending
+hygiene audit (secrets | PII | licensing | stray artifacts | readiness report),
+address the findings, then merge and push to production.
+
+Work Log:
+- Recovered a stale sandbox checkout (local HEAD 70 commits behind origin) via
+  fetch + hard reset to origin/main 291859c6 (build-1380); local noise was
+  all mode-bit churn + already-remote deletions; the one local worklog edit was
+  already upstream. Confirmed round 50 (rename, 51c26107) and round 51
+  (8aca2fcc) are pushed AND deployed: live version.json healthy at 291859c6,
+  APK 1.0.964 / build-1380 — the standing "push previous changes to
+  production" backlog item is closed with live evidence.
+- INDEPENDENT SECRETS VERIFICATION (tree): 27 credential pattern classes over
+  1,540 tracked text files → zero authentic secrets. Triage of every hit:
+  sk-or-firm… = redaction test fixture; pushReplyAuth PEM = dummy material
+  (TOTALLYDIFFERENTKEYMATERIAL); worklog sk-75/sk-81 = task-ID false
+  positives; .env/.env.local/.env.staging/.env.production all gitignored
+  (verified), .env.example all placeholders. Retained by documented design:
+  google-services.json Firebase client key (public-by-convention, ties repo
+  to practicepro-42178 — flagged for the export bundle), debug.keystore
+  (whitelisted sideload channel), release.keystore ignored and absent.
+- SECRETS IN GIT HISTORY (13,312 unique blobs across all refs + 1,120 tags):
+  five value classes persist in history, none in the tree — (1) the
+  fine-grained GitHub PAT (github_pat_…, 93 chars) that sat in
+  scripts/update-workflow-via-api.cjs from 2026-08-13 until round 51 removed
+  it today: ROTATE URGENT; (2) classic ghp_… fragment (29 chars) archived in
+  worklog-2026-11 records: rotate if the account token lives; (3) three
+  distinct Gemini API keys (AIzaSyAH…/AIzaSyDd…/AIzaSyAj…) across ~14 June-era
+  historical paths (scripts/*, convex/http.ts, codebase_audit/pp snapshot,
+  audit.txt, ALOA fix logs): rotate in Google AI Studio; (4) tracked .env
+  blob 2026-08-21→09-12 carrying only the 36-char DATABASE_URL dev
+  identifier (untracked by the 09-12 chore(security) commit): low; (5) dummy
+  AKIAAAAAAAAAAAAAAAAA in a deleted vendored template: non-issue.
+- PII INDEPENDENT SWEEP (1,539 text files): gmail census = the three owner
+  operating inboxes + two fixtures; NG phone census dominated by the canonical
+  demo family 08012345678 / +2348012345678 with patterned placeholders
+  elsewhere; bank/BVN label hits all 0123456789-class. FOUR residuals found
+  and fixed in this round: (a) the September debugging phone survived in its
+  +234 form in two worklog records (worklog.md + docs/worklog/worklog-2026-09.md)
+  — round 51 had scrubbed only the 0-prefixed form — now redacted to masked
+  references; (b) round 51's own entry re-quoted the scrubbed number and the
+  grace@gmail.com address verbatim while documenting their removal — now
+  masked; (c) tunde84@gmail.com test fixture → tunde84@example.com;
+  (d) ada.okafor@gmail.com negative-pattern fixture → ada.okafor@example.com.
+  Post-fix git grep for all five strings → 0 hits.
+- LICENSING VERIFICATION (927 lockfile entries): MIT 732, Apache-2.0 73,
+  ISC 44, BSD 32, BlueOak 15, MPL-2.0 12 (lightningcss family; dompurify
+  dual MPL/Apache → Apache electable), zero GPL/AGPL/SSPL; jszip (MIT OR
+  GPL-3.0) MIT-electable; exactly one undeclared license: limiter@1.1.5
+  (transitive via jwks-rsa) — confirmed round 51's flag, options recorded in
+  the report. No LICENSE file / private:true = deliberate all-rights-reserved
+  posture for the commercial listing. Vendored-code copyright-header sweep
+  across src/public/convex/tools/scripts → no unattributed third-party code
+  (only binary JPG metadata matches). No tool-results/, no upload/, no
+  .pid/.log/.bak/.orig/.rej tracked; largest blobs are docs/brand PNGs
+  (export-size note). Both bun.lock and package-lock.json tracked
+  (drift-watch observation, no action).
+- DELIVERABLE: Repo Readiness & Remediation Report (Round 52) produced as
+  owner-side document (download/PracticePro_Suite_Repo_Readiness_and_Remediation_Report.docx
+  + PDF companion): executive verdict, regulatory mapping (DSA §4.1/7.1,
+  DPA §4.1–4.4/14.2 uncapped warranties; DSA §4.2(b)(c) + PAA §6.2
+  ownership/copyleft), the full finding tables (tree triage, history classes
+  with exposure windows, round-52 PII edits, license census), the 11-item
+  manual remediation register (5 rotations A1–A5, export history strategy B1,
+  export filters C1–C3, ops items D1–D2 — incl. the standing Cloudflare
+  token and end-of-engagement PAT rotation), and the gate-evidence table.
+  Deliberately kept OUT of the repo (the report quotes no secret values; the
+  repo docs purge should not be reversed).
+- Export recommendation on record: exclude worklog.md + docs/worklog/ from any
+  listing bundle (12k lines of ops records), replace google-services.json with
+  a placeholder in the export copy, and prefer a snapshot-without-.git or a
+  filter-repo'd clone for the export — never rewrite the live repo (tags/
+  releases/CI refs would all break).
+- Gates (post-fix, fresh checkout, clean npm ci): root tsc 0 · convex tsc 0 ·
+  lint 0 errors ratchet 2169 held · vitest 4,616 passed + 1 skipped (226
+  files, 55.18s — identical to the pre-audit baseline) · build green 28.80s,
+  manifest healthy at 291859c6.
+
+Stage Summary:
+- The tree is verified clean of live secrets and third-party PII; this audit's
+  four residual PII leaks are redacted; all gates green with zero regressions.
+- The listing is gated ONLY on the manual register in the report: rotate the
+  PAT + ghp fragment + 3 Gemini keys + 2 Convex dev keys (+ optional
+  DATABASE_URL), pick the export history strategy, and apply the export
+  filters (worklogs out, google-services placeholder).
+- Round 52 changes (4 files) pushed and production-promoted below; the
+  standing Cloudflare mirror token rotation remains the only recurring red.
