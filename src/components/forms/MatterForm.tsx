@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { Matter, User, Contact, WorkflowDefinition, MatterType, CourtType, AppMode, View, ContactType, BillingModel, BillingFrequency, MatterStatus, ModalType, FirmSpecialty, MatterSpecialtyData, LitigationParty } from '../../types';
+import { Matter, User, Contact, WorkflowDefinition, MatterType, CourtType, AppMode, View, ContactType, BillingModel, BillingFrequency, MatterStatus, ModalType, FirmSpecialty, MatterSpecialtyData, LitigationParty, FileDetails, AldiaFullReport } from '../../types';
 import { useUI } from '../../contexts/UIContext';
 import { useExecutionState } from '../../contexts/ExecutionContext';
 import { useCoreState } from '../../contexts/CoreContext';
@@ -10,7 +10,7 @@ import { useOfflineQueue } from '../../hooks/useOfflineQueue';
 import { useFeatures } from '../../hooks/useFeatures';
 import { OfficeBuildingIcon, ShieldCheckIcon, GavelIconLarge, CurrencyDollarIcon, PlusIcon, UserCircleIcon as UserIcon, MapPinIcon, CalendarIcon, DesktopComputerIcon as BriefcaseIcon, SearchIcon, XIcon, SaveIcon, PhoneIcon, MailIcon, DocumentTextIcon } from '../../constants';
 import { UserAssignment } from './UserAssignment';
-import { Button as UIButton, Input as UIInput } from '../ui';
+import { Button as UIButton, Input as UIInput, Select as UISelect } from '../ui';
 import { formatNaira, formatNumberWithCommas, parseFormattedNumber, autoFormatSuitTitle } from '../../utils/formatting';
 import { analyzePartyName, analyzeMatterIntelligence } from '../../utils/defenseUtils';
 import { inputModern } from '../../utils/formStyles';
@@ -24,6 +24,8 @@ import { translateError } from '../../utils/errorTranslator';
 import { useAuth } from "../../contexts/AuthContext";
 import { useConflictScreen } from '../../hooks/useConflictScreen';
 import ConflictReviewDialog from '../modals/ConflictReviewDialog';
+import { uploadBlobToConvex } from '../../utils/convexUpload';
+import { OriginatingProcessUpload, ORIGINATING_PROCESS_TYPES, OriginatingProcessType } from './OriginatingProcessUpload';
 // ROUND 49 (owner spec 2026-12-03): the Nigerian legal nomenclature matrix —
 // dynamic party labels / Firm-Reps toggles / quick-add presets / placeholders
 // per matter family (criminal ACJA/ACJL, civil, matrimonial/petition,
@@ -31,6 +33,108 @@ import ConflictReviewDialog from '../modals/ConflictReviewDialog';
 import { matterNomenclatureFor, firmRepresentingSide } from '../../utils/matterNomenclature';
 
 const commonInputClass = inputModern;
+
+interface LitigationPartySectionProps {
+    roleLabel: string;
+    pluralLabel?: string;
+    presets?: string[];
+    list: LitigationParty[];
+    showRepAction: boolean;
+    onAdd: () => void;
+    onPresetAdd: (name: string) => void;
+    onRemove: (id: string) => void;
+    onUpdate: (id: string, patch: Partial<LitigationParty>) => void;
+}
+
+export const LitigationPartySection: React.FC<LitigationPartySectionProps> = React.memo(({
+    roleLabel,
+    pluralLabel,
+    presets,
+    list,
+    showRepAction,
+    onAdd,
+    onPresetAdd,
+    onRemove,
+    onUpdate,
+}) => {
+    const heading = pluralLabel || `${roleLabel}s`;
+    return (
+        <div className="p-3 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700/50 rounded-lg space-y-2">
+            <div className="flex items-center justify-between px-1">
+                <span className="text-2xs uppercase font-black tracking-widest text-slate-500 dark:text-zinc-400">
+                    {heading} ({list.length})
+                </span>
+                <button type="button" onClick={onAdd} className="text-2xs font-bold text-primary-600 dark:text-primary-300 dark:text-primary-400 flex items-center gap-1">
+                    <PlusIcon className="w-3 h-3" /> Add
+                </button>
+            </div>
+            {presets && presets.length > 0 && list.length === 0 && (
+                <div className="flex flex-wrap gap-1.5 px-1">
+                    {presets.map(preset => (
+                        <UIButton key={preset} variant="secondary" size="sm" onClick={() => onPresetAdd(preset)}>
+                            {preset}
+                        </UIButton>
+                    ))}
+                </div>
+            )}
+            {list.length === 0 && (
+                <div className="py-2 text-center text-2xs text-slate-400 dark:text-zinc-500 italic border border-dashed border-slate-200 dark:border-zinc-700 rounded-lg">
+                    No {heading.toLowerCase()} added
+                </div>
+            )}
+            <div className="space-y-2">
+                {list.map((party, index) => (
+                    <div key={party.id} className="flex flex-col gap-1.5 p-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-700/50 rounded-lg relative">
+                        <div className="flex gap-2 items-start">
+                            <span className="text-2xs font-bold text-slate-300 dark:text-zinc-600 w-4 t-1">{index + 1}.</span>
+                            <div className="flex-1 space-y-1.5 min-w-0">
+                                <input
+                                    autoComplete="off"
+                                    data-lpignore="true"
+                                    className="w-full bg-transparent border-0 outline-none text-sm font-medium p-0 placeholder-slate-300 dark:placeholder-zinc-600 focus:ring-0 dark:text-white"
+                                    placeholder={`${roleLabel} Name`}
+                                    value={party.name}
+                                    list="matter-party-suggestions"
+                                    onChange={event => onUpdate(party.id, { name: event.target.value })}
+                                />
+                                {party.isRepresentative && (
+                                    <input
+                                        autoComplete="off"
+                                        data-lpignore="true"
+                                        className="w-full bg-transparent border-0 outline-none text-2xs p-0 placeholder-slate-300 dark:placeholder-zinc-600 focus:ring-0 text-amber-600 dark:text-amber-400 font-semibold"
+                                        placeholder="Capacity (e.g. Suing as...)"
+                                        value={party.capacity || ''}
+                                        onChange={event => onUpdate(party.id, { capacity: event.target.value })}
+                                        autoFocus
+                                    />
+                                )}
+                            </div>
+                            <button type="button" onClick={() => onRemove(party.id)} className="p-1 text-slate-400 hover:text-red-500 transition-colors shrink-0">
+                                <XIcon className="w-3 h-3" />
+                            </button>
+                        </div>
+                        {showRepAction && (
+                            <div className="flex items-center gap-1.5 pl-6 mt-0.5">
+                                <button
+                                    type="button"
+                                    onClick={() => onUpdate(party.id, { isRepresentative: !party.isRepresentative, capacity: '' })}
+                                    className={`text-3xs font-bold px-1.5 py-0.5 rounded border transition-colors ${
+                                        party.isRepresentative
+                                            ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/50 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-700/50'
+                                            : 'text-slate-400 border-transparent hover:bg-slate-100 hover:text-slate-600 dark:hover:text-zinc-300 dark:hover:bg-zinc-800'
+                                    }`}
+                                >
+                                    Rep. Action?
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+});
+LitigationPartySection.displayName = 'LitigationPartySection';
 
 // ─── AccordionSection (MODULE-LEVEL — outside MatterForm) ──────────
 // CRITICAL: This component MUST be defined outside the component render
@@ -179,6 +283,7 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
     const { handleAddContact } = dataHandlers;
     const markAloaActionCompleted = useMutation(api.myFunctions.markAloaActionCompleted);
     const upsertRetainerSchedule = useMutation(api.retainerBilling.upsertMatterRetainerSchedule);
+    const generateUploadUrl = useMutation(api.myFunctions.generateUploadUrl);
     const { queueMutation, isOnline } = useOfflineQueue();
     // V3 (V-MATTER-6): the pre-creation conflict-of-interest screen.
     const conflictScreen = useConflictScreen();
@@ -249,6 +354,13 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
     const [courtRoom, setCourtRoom] = useState('');
     const [nextAdjournedDate, setNextAdjournedDate] = useState('');
     const [originatingProcess, setOriginatingProcess] = useState('');
+    const [originatingProcessType, setOriginatingProcessType] = useState<OriginatingProcessType | ''>('');
+    const [originatingFile, setOriginatingFile] = useState<FileDetails | null>(null);
+    const [originatingRawFile, setOriginatingRawFile] = useState<File | null>(null);
+    const [originatingAnalysis, setOriginatingAnalysis] = useState<AldiaFullReport | null>(null);
+    const [originatingAnalysisStatus, setOriginatingAnalysisStatus] = useState<'idle' | 'reading' | 'analyzing' | 'ready' | 'error'>('idle');
+    const originatingAnalysisRef = useRef<AldiaFullReport | null>(null);
+    const originatingDocumentRef = useRef<string | null>(null);
     // Enhanced Multi-Party State
     const [claimants, setClaimants] = useState<LitigationParty[]>([]);
     const [defendants, setDefendants] = useState<LitigationParty[]>([]);
@@ -283,6 +395,7 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
     const [newClientPhone, setNewClientPhone] = useState('');
 
     const isEditing = !!matterToEdit;
+    const isCriminal = matterType.toLowerCase().includes('criminal');
 
     // TASK: Matters ALWAYS use "Client" terminology — never "Tenant".
     // Even in Komplete firms and even for Real Estate matters, the person
@@ -329,6 +442,16 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
     }, [addToast]);
 
     useEffect(() => {
+        if (!isCriminal) return;
+        const clearRepresentativeFlag = (parties: LitigationParty[]) =>
+            parties.some(party => party.isRepresentative)
+                ? parties.map(party => ({ ...party, isRepresentative: false, capacity: '' }))
+                : parties;
+        setClaimants(clearRepresentativeFlag);
+        setDefendants(clearRepresentativeFlag);
+    }, [isCriminal]);
+
+    useEffect(() => {
         if (isEditing && matterToEdit) {
             setTitle(matterToEdit.title);
             setMatterType(matterToEdit.type);
@@ -359,6 +482,8 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
                 setCourtRoom(matterToEdit.courtRoom || '');
                 setNextAdjournedDate(matterToEdit.nextAdjournedDate || '');
                 setOriginatingProcess(matterToEdit.originatingProcess || '');
+                const processType = ORIGINATING_PROCESS_TYPES.find(type => type === matterToEdit.originatingProcess);
+                setOriginatingProcessType(processType || (matterToEdit.originatingProcess ? 'Other' : ''));
                 if (matterToEdit.parties) {
                     // ROUND 21: accept every process-config party label
                     // (Plaintiff, Petitioner, Appellant, …) so an edited
@@ -404,6 +529,11 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
             // division when the event recorded one.
             if (context.judicialDivision) setJudicialDivision(context.judicialDivision);
             if (context.presidingJudge) setPresidingJudge(context.presidingJudge);
+            if (context.originatingProcess) {
+                setOriginatingProcess(context.originatingProcess);
+                const processType = ORIGINATING_PROCESS_TYPES.find(type => type === context.originatingProcess);
+                setOriginatingProcessType(processType || 'Other');
+            }
             // ROUND 49 (owner spec): event-to-matter prefill — the source
             // hearing/adjourned event's date lands in "Next Adjourned /
             // Hearing Date" (editable), and any parties split from the event
@@ -823,6 +953,16 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
 
                 const res = await onAddMatter(matterData, clientToCreate);
                 const newMatter = res as any; // onAddMatter returns the matter
+                if (!isEditing && originatingFile && originatingRawFile && originatingProcessType) {
+                    persistOriginatingProcess(
+                        newMatter?.id || matterData.id,
+                        effectiveTitle,
+                        originatingRawFile,
+                        originatingFile,
+                        originatingProcessType,
+                        submissionId,
+                    );
+                }
                 
                 // Bidirectional Link: Update property with new matterId.
                 // TASK 64: wrapped — a failed property link must NOT throw
@@ -917,7 +1057,7 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
     };
 
     const addParty = (side: 'claimants' | 'defendants', defaultRole: string) => {
-        updatePartyList(side, [...(side === 'claimants' ? claimants : defendants), { id: Math.random().toString(), name: '', role: defaultRole }]);
+        updatePartyList(side, [...(side === 'claimants' ? claimants : defendants), { id: uuidv4(), name: '', role: defaultRole }]);
     };
     const removeParty = (side: 'claimants' | 'defendants', id: string) => {
         updatePartyList(side, (side === 'claimants' ? claimants : defendants).filter((x: any) => x.id !== id));
@@ -926,86 +1066,133 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
         updatePartyList(side, (side === 'claimants' ? claimants : defendants).map((x: any) => x.id === id ? { ...x, ...props } : x));
     };
 
-    const PartySection = ({ side, roleLabel, pluralLabel, presets }: { side: 'claimants' | 'defendants', roleLabel: string, pluralLabel?: string, presets?: string[] }) => {
-        const list = side === 'claimants' ? claimants : defendants;
-        const heading = pluralLabel || `${roleLabel}s`;
-        return (
-            <div className="p-3 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700/50 rounded-lg space-y-2">
-                <div className="flex items-center justify-between px-1">
-                    <span className="text-2xs uppercase font-black tracking-widest text-slate-500 dark:text-zinc-400">
-                        {heading} ({list.length})
-                    </span>
-                    <button type="button" onClick={() => addParty(side, roleLabel)} className="text-2xs font-bold text-primary-600 dark:text-primary-300 dark:text-primary-400 flex items-center gap-1">
-                        <PlusIcon className="w-3 h-3" /> Add
-                    </button>
-                </div>
-                {/* ROUND 49: quick-add presets — one-tap Nigerian criminal
-                    prosecution parties (Commissioner of Police, State/AG, FRN,
-                    private complainant). */}
-                {presets && presets.length > 0 && list.length === 0 && (
-                    <div className="flex flex-wrap gap-1.5 px-1">
-                        {presets.map(preset => (
-                            <UIButton
-                                key={preset}
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => updatePartyList(side, [{ id: Math.random().toString(), name: preset, role: roleLabel }])}
-                            >
-                                {preset}
-                            </UIButton>
-                        ))}
-                    </div>
-                )}
-                {list.length === 0 && (
-                    <div className="py-2 text-center text-2xs text-slate-400 dark:text-zinc-500 italic border border-dashed border-slate-200 dark:border-zinc-700 rounded-lg">
-                        No {heading.toLowerCase()} added
-                    </div>
-                )}
-                <div className="space-y-2">
-                    {list.map((p, idx) => (
-                        <div key={p.id} className="flex flex-col gap-1.5 p-2 bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-700/50 rounded-lg relative">
-                            <div className="flex gap-2 items-start">
-                                <span className="text-2xs font-bold text-slate-300 dark:text-zinc-600 w-4 t-1">{idx+1}.</span>
-                                <div className="flex-1 space-y-1.5 min-w-0">
-                                    <input autoComplete="off" data-lpignore="true" 
-                                        className="w-full bg-transparent border-0 outline-none text-sm font-medium p-0 placeholder-slate-300 dark:placeholder-zinc-600 focus:ring-0 dark:text-white"
-                                        placeholder={`${roleLabel} Name`}
-                                        value={p.name}
-                                        list="matter-party-suggestions"
-                                        onChange={e => updateParty(side, p.id, { name: e.target.value })}
-                                    />
-                                    {p.isRepresentative && (
-                                        <input autoComplete="off" data-lpignore="true" 
-                                            className="w-full bg-transparent border-0 outline-none text-2xs p-0 placeholder-slate-300 dark:placeholder-zinc-600 focus:ring-0 text-amber-600 dark:text-amber-400 font-semibold"
-                                            placeholder="Capacity (e.g. Suing as...)"
-                                            value={p.capacity || ''}
-                                            onChange={e => updateParty(side, p.id, { capacity: e.target.value })}
-                                            autoFocus
-                                        />
-                                    )}
-                                </div>
-                                <button type="button" onClick={() => removeParty(side, p.id)} className="p-1 text-slate-400 hover:text-red-500 transition-colors shrink-0">
-                                    <XIcon className="w-3 h-3" />
-                                </button>
-                            </div>
-                            <div className="flex items-center gap-1.5 pl-6 mt-0.5">
-                                <button 
-                                    type="button"
-                                    onClick={() => updateParty(side, p.id, { isRepresentative: !p.isRepresentative, capacity: '' })}
-                                    className={`text-3xs font-bold px-1.5 py-0.5 rounded border transition-colors ${
-                                        p.isRepresentative 
-                                        ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/50 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-700/50' 
-                                        : 'text-slate-400 border-transparent hover:bg-slate-100 hover:text-slate-600 dark:hover:text-zinc-300 dark:hover:bg-zinc-800'
-                                    }`}
-                                >
-                                    Rep. Action?
-                                </button>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        );
+    const persistOriginatingProcess = (
+        matterId: string,
+        matterTitle: string,
+        file: File,
+        fileDetails: FileDetails,
+        processType: OriginatingProcessType,
+        stableSubmissionId: string,
+    ) => {
+        const documentId = `originating_process_${stableSubmissionId}`;
+        void (async () => {
+            try {
+                const storageId = await uploadBlobToConvex(file, () =>
+                    generateUploadUrl({ sessionToken: bearerToken ?? undefined })
+                );
+                const report = originatingAnalysisRef.current;
+                const persistedFile: FileDetails = {
+                    name: fileDetails.name,
+                    type: fileDetails.type,
+                    size: fileDetails.size,
+                    filePath: '',
+                    storageId,
+                };
+                const analysisFields = report ? {
+                    aldiaReport: report,
+                    aldiaTransmission: report.transmission,
+                    summary: report.summary,
+                    riskAnalysis: report.riskAnalysis,
+                    extractedMetadata: report.extractedMetadata,
+                    dataProtectionAnalysis: report.dataProtection,
+                    rpcReview: report.rpcReview,
+                    analysisState: 'complete' as const,
+                    analysisCompletedAt: new Date().toISOString(),
+                } : {
+                    analysisState: originatingAnalysisStatus === 'error' ? 'failed' as const : 'pending' as const,
+                };
+                await dataHandlers.addItem('documents', {
+                    id: documentId,
+                    firmId: currentUser.firmId || coreState.firmDetails?.id,
+                    title: fileDetails.name,
+                    matter: { id: matterId, title: matterTitle },
+                    matterId,
+                    categoryId: 'court_process',
+                    dateFiled: new Date().toISOString().slice(0, 10),
+                    assignedUsers: [],
+                    file: persistedFile,
+                    source: 'upload',
+                    uploadedBy: currentUser.id,
+                    tag: 'originating-process',
+                    processType,
+                    isCourtProcess: true,
+                    litigationStatus: 'draft',
+                    ...analysisFields,
+                }, 'Originating Process');
+                originatingDocumentRef.current = documentId;
+
+                const latestReport = originatingAnalysisRef.current;
+                if (latestReport && latestReport !== report) {
+                    await dataHandlers.updateItem('documents', {
+                        id: documentId,
+                        aldiaReport: latestReport,
+                        aldiaTransmission: latestReport.transmission,
+                        summary: latestReport.summary,
+                        riskAnalysis: latestReport.riskAnalysis,
+                        extractedMetadata: latestReport.extractedMetadata,
+                        dataProtectionAnalysis: latestReport.dataProtection,
+                        rpcReview: latestReport.rpcReview,
+                        analysisState: 'complete',
+                        analysisCompletedAt: new Date().toISOString(),
+                    }, 'Originating Process');
+                }
+            } catch (error) {
+                console.error('[MatterForm] Could not persist originating process:', error);
+                addToast('Matter saved, but the originating process file could not be attached. Upload it from the matter documents.', { type: 'warning' });
+            }
+        })();
+    };
+
+    const handleOriginatingAnalysisStatus = useCallback((status: 'idle' | 'reading' | 'analyzing' | 'ready' | 'error') => {
+        setOriginatingAnalysisStatus(status);
+        const documentId = originatingDocumentRef.current;
+        if (status === 'error' && documentId) {
+            void dataHandlers.updateItem('documents', { id: documentId, analysisState: 'failed' }, 'Originating Process').catch(error => {
+                console.error('[MatterForm] Could not update failed ALDIA status:', error);
+                addToast('Matter saved, but the failed ALDIA status could not be saved.', { type: 'warning' });
+            });
+        }
+    }, [dataHandlers, addToast]);
+
+    const fillEmptyFieldsFromAnalysis = () => {
+        const analysis = originatingAnalysis?.processAnalysis;
+        if (!analysis) return;
+        const updates: string[] = [];
+        const caseNumber = analysis.suitOrChargeNumber?.trim();
+        const courtParts = analysis.courtAndDivision?.split(/\s*[,|/]\s*/, 2).map(part => part.trim()).filter(Boolean) || [];
+        const judge = analysis.presidingJudgeOrMagistrate?.trim();
+        const hearingDate = analysis.keyDates?.hearingDate;
+        const isIsoDate = typeof hearingDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(hearingDate);
+        const namedParties = (analysis.parties || []).filter(party => party.name.trim());
+        const claimantParties = namedParties.filter(party => /claimant|applicant|petitioner|appellant|prosecution|complainant|plaintiff/i.test(party.role));
+        const defendantParties = namedParties.filter(party => /defendant|respondent|accused/i.test(party.role));
+        const hasNamedClaimants = claimants.some(party => party.name.trim());
+        const hasNamedDefendants = defendants.some(party => party.name.trim());
+
+        if (!suitNumber.trim() && caseNumber) updates.push(`Suit / charge number: ${caseNumber}`);
+        if (!court.trim() && courtParts[0]) updates.push(`Court: ${courtParts[0]}`);
+        if (!judicialDivision.trim() && courtParts[1]) updates.push(`Judicial division: ${courtParts[1]}`);
+        if (!presidingJudge.trim() && judge) updates.push(`Presiding judge: ${judge}`);
+        if (!nextAdjournedDate && isIsoDate) updates.push(`Next hearing date: ${hearingDate}`);
+        if (!hasNamedClaimants && claimantParties.length) updates.push(`${nomenclature.sideAPlural}: ${claimantParties.map(party => party.name).join(', ')}`);
+        if (!hasNamedDefendants && defendantParties.length) updates.push(`${nomenclature.sideBPlural}: ${defendantParties.map(party => party.name).join(', ')}`);
+        if (!updates.length) {
+            addToast('ALDIA found no values for currently empty matter fields.', { type: 'info' });
+            return;
+        }
+        if (!window.confirm(`Fill only these empty matter fields from ALDIA's preliminary analysis?\n\n${updates.join('\n')}\n\nExisting values will not be changed. Review all entries before saving.`)) return;
+
+        if (!suitNumber.trim() && caseNumber) setSuitNumber(caseNumber);
+        if (!court.trim() && courtParts[0]) setCourt(courtParts[0]);
+        if (!judicialDivision.trim() && courtParts[1]) setJudicialDivision(courtParts[1]);
+        if (!presidingJudge.trim() && judge) setPresidingJudge(judge);
+        if (!nextAdjournedDate && isIsoDate) setNextAdjournedDate(hearingDate);
+        if (!hasNamedClaimants && claimantParties.length) {
+            setClaimants(claimantParties.map(party => ({ id: uuidv4(), name: party.name, role: cRole })));
+        }
+        if (!hasNamedDefendants && defendantParties.length) {
+            setDefendants(defendantParties.map(party => ({ id: uuidv4(), name: party.name, role: dRole })));
+        }
     };
 
     // ROUND 49: the nomenclature matrix replaces the old originating-process
@@ -1674,8 +1861,27 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
                                         </div>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                        <PartySection side="claimants" roleLabel={cRole} pluralLabel={cPlural} presets={nomenclature.sideAPresets} />
-                                        <PartySection side="defendants" roleLabel={dRole} pluralLabel={dPlural} />
+                                        <LitigationPartySection
+                                            roleLabel={cRole}
+                                            pluralLabel={cPlural}
+                                            presets={nomenclature.sideAPresets}
+                                            list={claimants}
+                                            showRepAction={!isCriminal}
+                                            onAdd={() => addParty('claimants', cRole)}
+                                            onPresetAdd={name => updatePartyList('claimants', [{ id: uuidv4(), name, role: cRole }])}
+                                            onRemove={id => removeParty('claimants', id)}
+                                            onUpdate={(id, patch) => updateParty('claimants', id, patch)}
+                                        />
+                                        <LitigationPartySection
+                                            roleLabel={dRole}
+                                            pluralLabel={dPlural}
+                                            list={defendants}
+                                            showRepAction={!isCriminal}
+                                            onAdd={() => addParty('defendants', dRole)}
+                                            onPresetAdd={name => updatePartyList('defendants', [{ id: uuidv4(), name, role: dRole }])}
+                                            onRemove={id => removeParty('defendants', id)}
+                                            onUpdate={(id, patch) => updateParty('defendants', id, patch)}
+                                        />
                                     </div>
                                 </div>
                             </div>
@@ -1688,7 +1894,79 @@ export const MatterForm: React.FC<MatterFormProps> = (props) => {
                             </div>
                             <div className="space-y-1.5 md:col-span-2">
                                 <label className={labelClass}>Originating Process</label>
-                                <input autoComplete="off" data-lpignore="true"  type="text" value={originatingProcess} onChange={e => setOriginatingProcess(e.target.value)} className={commonInputClass} placeholder={nomenclature.originatingProcessPlaceholder} />
+                                <UISelect
+                                    value={originatingProcessType}
+                                    onChange={event => {
+                                        const nextType = event.target.value as OriginatingProcessType | '';
+                                        if (nextType !== originatingProcessType && originatingRawFile) {
+                                            originatingDocumentRef.current = null;
+                                            originatingAnalysisRef.current = null;
+                                            setOriginatingFile(null);
+                                            setOriginatingRawFile(null);
+                                            setOriginatingAnalysis(null);
+                                            setOriginatingAnalysisStatus('idle');
+                                        }
+                                        setOriginatingProcessType(nextType);
+                                    }}
+                                    styleVariant="modern"
+                                    selectClassName="w-full"
+                                >
+                                    <option value="">Select process type (optional)</option>
+                                    {ORIGINATING_PROCESS_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+                                </UISelect>
+                                <UIInput
+                                    autoComplete="off"
+                                    data-lpignore="true"
+                                    type="text"
+                                    value={originatingProcess}
+                                    onChange={event => setOriginatingProcess(event.target.value)}
+                                    className={commonInputClass}
+                                    placeholder={nomenclature.originatingProcessPlaceholder}
+                                />
+                                {originatingProcessType && (
+                                    <OriginatingProcessUpload
+                                        processType={originatingProcessType}
+                                        onFile={(file, rawFile) => {
+                                            originatingDocumentRef.current = null;
+                                            setOriginatingFile(file);
+                                            setOriginatingRawFile(rawFile);
+                                        }}
+                                        onAnalyzed={report => {
+                                            originatingAnalysisRef.current = report;
+                                            setOriginatingAnalysis(report);
+                                            const documentId = originatingDocumentRef.current;
+                                            if (report && documentId) {
+                                                void dataHandlers.updateItem('documents', {
+                                                    id: documentId,
+                                                    aldiaReport: report,
+                                                    aldiaTransmission: report.transmission,
+                                                    summary: report.summary,
+                                                    riskAnalysis: report.riskAnalysis,
+                                                    extractedMetadata: report.extractedMetadata,
+                                                    dataProtectionAnalysis: report.dataProtection,
+                                                    rpcReview: report.rpcReview,
+                                                    analysisState: 'complete',
+                                                    analysisCompletedAt: new Date().toISOString(),
+                                                }, 'Originating Process').catch(error => {
+                                                    console.error('[MatterForm] Could not save ALDIA process analysis:', error);
+                                                    addToast('Matter saved, but ALDIA analysis could not be saved to its document.', { type: 'warning' });
+                                                });
+                                            }
+                                        }}
+                                        onStatus={handleOriginatingAnalysisStatus}
+                                    />
+                                )}
+                                {originatingAnalysis?.processAnalysis && (
+                                    <div className="space-y-2 rounded-lg border border-primary-200 dark:border-primary-800 bg-primary-50/50 dark:bg-primary-950/20 p-3">
+                                        <p className="text-xs text-slate-600 dark:text-zinc-300">{originatingAnalysis.summary}</p>
+                                        <p className="text-2xs text-amber-700 dark:text-amber-300">
+                                            ALDIA’s process analysis is preliminary and must be checked against the original document.
+                                        </p>
+                                        <UIButton type="button" variant="secondary" size="sm" onClick={fillEmptyFieldsFromAnalysis}>
+                                            Fill empty fields
+                                        </UIButton>
+                                    </div>
+                                )}
                             </div>
                             <div className="space-y-1.5 md:col-span-2">
                                 <label className={labelClass}>Next Adjourned / Hearing Date</label>

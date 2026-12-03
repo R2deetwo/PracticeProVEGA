@@ -774,15 +774,18 @@ const DEFAULT_RESIDENT_TYPES = [
   { key: "other",         label: "Other",                category: "other",           icon: "📝", defaultPriority: "low" },
 ];
 
-const DEFAULT_CLIENT_TYPES = [
-  { key: "doc_review",         label: "Document Review",         category: "legal",          icon: "📄", defaultPriority: "medium" },
-  { key: "meeting",            label: "Schedule a Meeting",      category: "administrative", icon: "📅", defaultPriority: "medium" },
-  { key: "case_update",        label: "Case Status Update",      category: "legal",          icon: "⚖️", defaultPriority: "low"    },
-  { key: "billing_inquiry",    label: "Billing Inquiry",         category: "billing",        icon: "💳", defaultPriority: "medium" },
-  { key: "new_instruction",    label: "New Instruction",         category: "legal",          icon: "📌", defaultPriority: "high"   },
-  { key: "document_request",   label: "Request Document Copy",   category: "administrative", icon: "📋", defaultPriority: "low"    },
-  { key: "complaint",          label: "Complaint / Feedback",    category: "other",          icon: "💬", defaultPriority: "medium" },
-  { key: "other",              label: "Other",                   category: "other",          icon: "📝", defaultPriority: "low"    },
+export const CLIENT_PORTAL_DEFAULT_TYPES = [
+  { key: "document_review",     label: "Document Review",                 category: "legal",          icon: "📄", defaultPriority: "medium" },
+  { key: "schedule_meeting",    label: "Schedule a Meeting",              category: "administrative", icon: "📅", defaultPriority: "medium" },
+  { key: "case_status_update",  label: "Case Status Update",              category: "legal",          icon: "📈", defaultPriority: "low"    },
+  { key: "billing_inquiry",     label: "Billing Inquiry",                 category: "billing",        icon: "🧾", defaultPriority: "medium" },
+  { key: "new_instruction",    label: "New Instruction",                 category: "legal",          icon: "✍️", defaultPriority: "high"   },
+  { key: "complaint",           label: "Complaint",                       category: "other",          icon: "⚠️", defaultPriority: "high"   },
+  { key: "feedback",            label: "Feedback",                        category: "other",          icon: "💬", defaultPriority: "low"    },
+  { key: "court_date_reminder", label: "Court Date / Hearing Reminder",   category: "legal",          icon: "⏰", defaultPriority: "urgent" },
+  { key: "document_signing",    label: "Document Signing / Execution",  category: "legal",          icon: "🖊️", defaultPriority: "high"   },
+  { key: "payment_reminder",    label: "Payment / Retainer Reminder",    category: "billing",        icon: "💳", defaultPriority: "high"   },
+  { key: "other",               label: "Other",                           category: "other",          icon: "📁", defaultPriority: "medium" },
 ];
 
 /**
@@ -813,7 +816,7 @@ export const getServiceRequestTypes = query({
     // We don't write here (queries must be pure) — the admin UI will persist
     // them on first edit, or the createMaintenanceTicket path can seed them.
     if (types.length === 0) {
-      const defaults = args.portalType === "resident" ? DEFAULT_RESIDENT_TYPES : DEFAULT_CLIENT_TYPES;
+      const defaults = args.portalType === "resident" ? DEFAULT_RESIDENT_TYPES : CLIENT_PORTAL_DEFAULT_TYPES;
       return defaults.map((t, i) => ({
         _id: `default_${t.key}`,
         firmId: args.firmId,
@@ -859,7 +862,7 @@ export const getAllServiceRequestTypes = query({
       .take(500);
 
     if (types.length === 0) {
-      const defaults = args.portalType === "resident" ? DEFAULT_RESIDENT_TYPES : DEFAULT_CLIENT_TYPES;
+      const defaults = args.portalType === "resident" ? DEFAULT_RESIDENT_TYPES : CLIENT_PORTAL_DEFAULT_TYPES;
       return defaults.map((t, i) => ({
         _id: `default_${t.key}`,
         firmId: args.firmId,
@@ -904,7 +907,7 @@ export const seedDefaultServiceRequestTypes = mutation({
       .first();
     if (existing) return; // already seeded
 
-    const defaults = args.portalType === "resident" ? DEFAULT_RESIDENT_TYPES : DEFAULT_CLIENT_TYPES;
+    const defaults = args.portalType === "resident" ? DEFAULT_RESIDENT_TYPES : CLIENT_PORTAL_DEFAULT_TYPES;
     const now = Date.now();
     for (let i = 0; i < defaults.length; i++) {
       const t = defaults[i];

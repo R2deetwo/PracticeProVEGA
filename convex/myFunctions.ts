@@ -4054,6 +4054,16 @@ export const recordConsent = mutation({
   }
 });
 
+const isCriminalMatterType = (type: unknown) =>
+  typeof type === "string" && type.toLowerCase().includes("criminal");
+
+const stripCriminalRepresentativeFields = (parties: any[]) =>
+  parties.map((party) => {
+    if (!party || typeof party !== "object") return party;
+    const { isRepresentative: _isRepresentative, capacity: _capacity, ...cleanParty } = party;
+    return cleanParty;
+  });
+
 export const createItem = mutation({
   args: { sessionToken: v.optional(v.string()), table: v.string(), data: v.any(), userEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
@@ -4177,6 +4187,9 @@ export const createItem = mutation({
         const stageCheck = validateMatterStage(sanitizedData.stage);
         if (!stageCheck.ok) throw new Error(stageCheck.error);
         sanitizedData.stage = stageCheck.stage;
+      }
+      if (isCriminalMatterType(sanitizedData.type) && Array.isArray(sanitizedData.parties)) {
+        sanitizedData.parties = stripCriminalRepresentativeFields(sanitizedData.parties);
       }
     }
 
@@ -5530,6 +5543,16 @@ export const updateItem = mutation({
       if (val === null) continue;
 
       patchData[key] = sanitizeForConvex(val);
+    }
+
+    if (table === "matters") {
+      const currentMatter: any = await ctx.db.get(docId);
+      if (isCriminalMatterType(patchData.type ?? currentMatter?.type)) {
+        const parties = Array.isArray(patchData.parties) ? patchData.parties : currentMatter?.parties;
+        if (Array.isArray(parties)) {
+          patchData.parties = stripCriminalRepresentativeFields(parties);
+        }
+      }
     }
 
     // ─── V4 DOCUMENT FILE + VERSIONS FENCE (V-DOC-5/13) ───────────

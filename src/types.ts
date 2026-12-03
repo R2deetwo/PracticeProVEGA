@@ -483,7 +483,41 @@ export interface RiskAnalysis { legalRisk: number; commercialRisk: number; compl
 export interface ExtractedMetadata { contractType: string; partiesInvolved: string[]; effectiveDate: string | null; expirationDate: string | null; autoRenewalDate: string | null; governingLaw: string; jurisdiction: string; opposingCounselInfo?: { name: string; firmName?: string; phone?: string; email?: string; address?: string; }[]; }
 export interface DataProtectionAnalysis { overallRiskLevel: 'Low' | 'Medium' | 'High'; identifiedPii: string[]; findings: { risk: string; recommendation: string; }[]; }
 export interface RpcStatus { status: 'approved' | 'warning'; commentary: string; }
-export interface Document { id: string; firmId: string; title: string; matter?: { id: string; title: string; }; property?: { id: string; title: string; }; categoryId: string; dateFiled: string; assignedUsers: string[]; file?: FileDetails; content?: string; source?: 'upload' | 'generated'; uploadedBy?: string; versions?: DocumentVersion[]; comments?: DocumentComment[]; analysisState?: 'pending' | 'complete' | 'failed'; summary?: string; riskAnalysis?: RiskAnalysis; extractedMetadata?: ExtractedMetadata; dataProtectionAnalysis?: DataProtectionAnalysis; rpcReview?: RpcStatus; analysisCompletedAt?: string; isSharedWithClient?: boolean; clientReviewStatus?: 'pending' | 'review_requested' | 'reviewed'; isSignatureRequested?: boolean; signatureData?: string; signedAt?: string; signerId?: string; metadata?: any; matterId?: string; propertyId?: string; isCourtProcess?: boolean; litigationStatus?: 'draft' | 'filed' | 'served' | 'acknowledged'; customFolderId?: string; /** The registry filing event (date + receipt) — captured when the process is marked FILED. */ filing?: FilingEvent; /** Every recorded service of this process (date + method + proof) — the first entry's date drives the CPR response windows. */ serviceEvents?: ServiceEvent[]; /** Deadlines computed from the recorded events, with the governing rule citation — see src/legal/cprWindows.ts. */ computedDeadlines?: ComputedDeadlineRef[]; }
+export interface AldiaTransmissionDisclosure {
+    mode: 'file' | 'text';
+    provider: string;
+    piiRedactedInTransmission: boolean;
+    note: string;
+}
+export interface ProcessAnalysis {
+    detectedProcessType: string;
+    suitOrChargeNumber?: string;
+    courtAndDivision?: string;
+    presidingJudgeOrMagistrate?: string;
+    parties?: { name: string; role: string }[];
+    keyDates?: {
+        filingDate?: string | null;
+        returnDate?: string | null;
+        hearingDate?: string | null;
+        arraignmentDate?: string | null;
+        serviceDate?: string | null;
+    };
+    coreClaimsOrCountsSummary?: string;
+    jurisdictionFlags?: { issue: string; basis: string; severity: 'low' | 'medium' | 'high' }[];
+    recommendedNextSteps?: { action: string; rationale: string; deadline?: string | null }[];
+}
+export interface AldiaFullReport {
+    summary: string;
+    riskAnalysis: RiskAnalysis;
+    extractedMetadata: ExtractedMetadata;
+    dataProtection: DataProtectionAnalysis;
+    rpcReview: RpcStatus;
+    piiStripped?: { type: string; masked: string; replacement: string }[];
+    piiTotalStripped?: number;
+    transmission?: AldiaTransmissionDisclosure;
+    processAnalysis?: ProcessAnalysis;
+}
+export interface Document { id: string; firmId: string; title: string; matter?: { id: string; title: string; }; property?: { id: string; title: string; }; categoryId: string; dateFiled: string; assignedUsers: string[]; file?: FileDetails; content?: string; source?: 'upload' | 'generated'; uploadedBy?: string; versions?: DocumentVersion[]; comments?: DocumentComment[]; analysisState?: 'pending' | 'complete' | 'failed'; summary?: string; riskAnalysis?: RiskAnalysis; extractedMetadata?: ExtractedMetadata; dataProtectionAnalysis?: DataProtectionAnalysis; rpcReview?: RpcStatus; analysisCompletedAt?: string; isSharedWithClient?: boolean; clientReviewStatus?: 'pending' | 'review_requested' | 'reviewed'; isSignatureRequested?: boolean; signatureData?: string; signedAt?: string; signerId?: string; metadata?: any; matterId?: string; propertyId?: string; tag?: string; processType?: string; aldiaReport?: AldiaFullReport; aldiaTransmission?: AldiaTransmissionDisclosure; isCourtProcess?: boolean; litigationStatus?: 'draft' | 'filed' | 'served' | 'acknowledged'; customFolderId?: string; /** The registry filing event (date + receipt) — captured when the process is marked FILED. */ filing?: FilingEvent; /** Every recorded service of this process (date + method + proof) — the first entry's date drives the CPR response windows. */ serviceEvents?: ServiceEvent[]; /** Deadlines computed from the recorded events, with the governing rule citation — see src/legal/cprWindows.ts. */ computedDeadlines?: ComputedDeadlineRef[]; }
 export interface CustomEventType { id: string; firmId: string; name: string; color: string; }
 export interface CalendarEvent {
     id: string; firmId: string; title: string; description?: string; matterTitle?: string; type: string; date: string; endDate?: string; matterId?: string; status: EventStatus; court?: string; judicialDivision?: string; assignedUsers?: string[]; reminder?: { value: number; unit: 'minutes' | 'hours' | 'days'; }; recurrence?: { frequency: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'biannually' | 'yearly'; endDate?: string; }; originalId?: string; created_by?: string;
