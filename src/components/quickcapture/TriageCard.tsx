@@ -570,6 +570,10 @@ export const TriageCard: React.FC<TriageCardProps> = ({
           matterId: selectedMatterId || undefined,
           matterTitle: matters.find((m) => m.id === selectedMatterId)?.title,
           status: "Active",
+          // ROUND 48 (owner spec 2026-12-03, CHECK DATES §1): the creator
+          // stamp — My-diary ownership keys on it (the server re-stamps on
+          // createItem, this keeps the optimistic row correct immediately).
+          created_by: currentUser?.id,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           // Vox provenance (owner spec 2026-12-03): every quick-capture

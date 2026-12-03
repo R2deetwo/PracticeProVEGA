@@ -3,6 +3,7 @@ import { BillingModel, CalendarEvent, Matter, MatterStatus, MatterType, NotePage
 import {
   assessNextDate,
   buildOutcomePlan,
+  calendarEntryBelongsToViewer,
   canSeeMatter,
   detectNextDate,
   endorsementBodyOf,
@@ -17,6 +18,7 @@ import {
   pickLastEndorsement,
   stripDictationFiller,
 } from "../../src/components/aloa/courtModeUtils";
+import { dayKeyOf, localDayKeyOfDate } from "../../src/components/aloa/court/format";
 import { parseDrafts, serializeDrafts } from "../../src/components/aloa/court/courtDrafts";
 
 // Fixtures (verified): 2026-03-10 Tue, 2026-03-14 Sat, 2026-03-15 Sun,
@@ -787,5 +789,88 @@ describe("ROUND 23 — recurring diary parity (expandCourtEvents)", () => {
   it("no recurring events — the list is returned unchanged", () => {
     const events = [makeEvent({ id: "a" }), makeEvent({ id: "b" })];
     expect(expandCourtEvents(events, "2026-03-10")).toBe(events);
+  });
+});
+
+/* ── ROUND 48 (owner spec 2026-12-03, CHECK DATES §1): My-diary ownership ── */
+
+describe("calendarEntryBelongsToViewer (CHECK DATES My-diary engine)", () => {
+  const viewerId = "user-1";
+  const otherCounsel = "user-2";
+  const matterId = "matter-1";
+
+  it("rule 1 — an entry the viewer CREATED (dictated via Vox, no assignees, unlinked) is theirs", () => {
+    // The owner's exact report: a dictated arraignment with no matter file
+    // and no assignees showed in Firm Diary but vanished from My Diary.
+    expect(
+      calendarEntryBelongsToViewer(
+        { matterId: "", attendeeIds: [], createdById: viewerId },
+        viewerId,
+        matterId,
+      ),
+    ).toBe(true);
+  });
+
+  it("rule 2 — an entry the viewer is assigned to / attends is theirs", () => {
+    expect(
+      calendarEntryBelongsToViewer(
+        { matterId: "matter-2", attendeeIds: [otherCounsel, viewerId], createdById: "user-3" },
+        viewerId,
+        matterId,
+      ),
+    ).toBe(true);
+  });
+
+  it("rule 3 — an entry on a matter the viewer is responsible for is theirs, even when the event's own assignees name other counsel", () => {
+    expect(
+      calendarEntryBelongsToViewer(
+        { matterId: "matter-2", attendeeIds: [otherCounsel], matterAssignedIds: [viewerId], createdById: "user-3" },
+        viewerId,
+        matterId,
+      ),
+    ).toBe(true);
+  });
+
+  it("the OPEN matter's own dates always show (the briefing calendar answers this file's dates first)", () => {
+    expect(
+      calendarEntryBelongsToViewer({ matterId, attendeeIds: [otherCounsel], createdById: "user-3" }, viewerId, matterId),
+    ).toBe(true);
+  });
+
+  it("a colleague's unlinked, unassigned entry created by someone else is NOT the viewer's", () => {
+    expect(
+      calendarEntryBelongsToViewer(
+        { matterId: "matter-2", attendeeIds: [otherCounsel], createdById: "user-3" },
+        viewerId,
+        matterId,
+      ),
+    ).toBe(false);
+  });
+
+  it("a matter-responsible viewer with NO event assignees at all still owns the entry (matter roster fallback)", () => {
+    expect(
+      calendarEntryBelongsToViewer(
+        { matterId: "matter-2", attendeeIds: [], matterAssignedIds: [viewerId] },
+        viewerId,
+        matterId,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("localDayKeyOfDate (CHECK DATES day-key normalization)", () => {
+  it("keys a Date on its OWN local parts — never the UTC projection", () => {
+    expect(localDayKeyOfDate(new Date(2026, 11, 4))).toBe("2026-12-04");
+    expect(localDayKeyOfDate(new Date(2026, 0, 31))).toBe("2026-01-31");
+  });
+
+  it("agrees exactly with dayKeyOf on a local-midnight ISO string (the grid/entries key contract)", () => {
+    const date = new Date(2026, 11, 1); // local midnight Dec 1
+    expect(localDayKeyOfDate(date)).toBe(dayKeyOf(date.toISOString()));
+  });
+
+  it("agrees with dayKeyOf on a date-only string", () => {
+    expect(dayKeyOf("2026-12-04")).toBe("2026-12-04");
+    expect(localDayKeyOfDate(new Date(2026, 11, 4))).toBe(dayKeyOf("2026-12-04"));
   });
 });

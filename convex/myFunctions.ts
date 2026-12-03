@@ -4241,6 +4241,18 @@ export const createItem = mutation({
       }
     }
 
+    // ─── EVENT CREATOR STAMP (ROUND 48, owner spec 2026-12-03) ────────
+    // Events created through the generic client path (Vox quick-capture,
+    // EventForm, Court Mode NEXT DATE, ...) previously carried NO
+    // created_by — so My-diary ownership matching had nothing to key on
+    // and the viewer's own dictated entries vanished from My Diary while
+    // Firm Diary kept showing them. Server-enforced: the authenticated
+    // caller IS the creator; a client-supplied stamp (an imported row's
+    // existing creator) is respected, never overwritten.
+    if (table === "events" && !sanitizedData.created_by) {
+      sanitizedData.created_by = auth.userId;
+    }
+
     const dataWithTimestamp = {
       ...sanitizedData,
       firmId: effectiveFirmId,

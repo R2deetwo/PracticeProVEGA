@@ -956,6 +956,9 @@ export function buildOutcomePlan(
         court: matter.court,
         judicialDivision: matter.judicialDivision,
         assignedUsers,
+        // ROUND 48 (CHECK DATES §1): the creator stamp — My-diary ownership
+        // keys on it (the dictating lawyer owns the entry they just took).
+        created_by: ctx.viewerId,
         // Vox provenance: the dictated endorsement is the transcript.
         rawTranscript: text,
         voxSurface: "court_mode",
@@ -1008,4 +1011,47 @@ export function todayDayKey(): string {
  *  the diary — e.g. EventDetailModal's "Open in Court Mode". */
 export function isCourtCalendarEvent(event: CalendarEvent): boolean {
   return isCourtEvent(event);
+}
+
+/** ROUND 48 (owner spec 2026-12-03, CHECK DATES §1): the ownership shape a
+ * mini-calendar entry carries for MY-DIARY matching. Extracted so the rule
+ * has ONE tested definition (the views never re-derive it). */
+export interface CalendarEntryOwnership {
+  /** The entry's linked matter ("" when unlinked — e.g. a dictated
+   * arraignment whose matter file is not opened yet). */
+  matterId: string;
+  /** The event's assignees, else the matter's (the attendance rule). */
+  attendeeIds: string[];
+  /** The linked MATTER's assignedUsers — the "responsible for the matter"
+   * rule, independent of the event's own assignees. */
+  matterAssignedIds?: string[];
+  /** The event's creator (created_by) — the "created/dictated by the
+   * viewer" rule. */
+  createdById?: string;
+}
+
+/** ROUND 48 (owner spec 2026-12-03, CHECK DATES §1): does this diary entry
+ *  belong to the viewer for MY DIARY? An entry is the viewer's when ANY of:
+ *    1. they created or dictated it (createdById === viewerId) — the
+ *       on-the-fly entry with no assignees and no matter file;
+ *    2. they are an assignee / attendee (attendeeIds includes viewerId);
+ *    3. the entry belongs to a matter the viewer is responsible for
+ *       (matterAssignedIds includes viewerId) — even when the event's own
+ *       assignees name other counsel.
+ *  The OPEN matter's own dates additionally always show in both scopes
+ *  (the briefing calendar answers "what dates does THIS file carry next"
+ *  before the ownership question). This mirrors getCourtDiary's matter
+ *  engine (matterIsMine || anyHearingMine || anyCreatedMine) for entries
+ *  that have no matter at all. */
+export function calendarEntryBelongsToViewer(
+  entry: CalendarEntryOwnership,
+  viewerId: string,
+  matterId: string,
+): boolean {
+  return (
+    entry.matterId === matterId ||
+    entry.createdById === viewerId ||
+    entry.attendeeIds.includes(viewerId) ||
+    (entry.matterAssignedIds ?? []).includes(viewerId)
+  );
 }

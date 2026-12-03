@@ -14,7 +14,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge, Button } from "../../ui";
 import { getEventTypeColorClass } from "../../../utils/colorUtils";
-import { dayKeyOf, formatDayKeyLong, timeLabelOf } from "./format";
+import { calendarEntryBelongsToViewer } from "../courtModeUtils";
+import { dayKeyOf, formatDayKeyLong, localDayKeyOfDate, timeLabelOf } from "./format";
 import { SegmentedToggle } from "./SegmentedToggle";
 
 export interface MiniCalendarEntry {
@@ -29,6 +30,11 @@ export interface MiniCalendarEntry {
   /** ROUND 22: who attends this hearing (the event's assignees, else the
    *  matter's) — drives the My diary | Firm diary dot filter. */
   attendeeIds: string[];
+  /** ROUND 48 (owner spec 2026-12-03, CHECK DATES §1): the linked
+   *  MATTER's assignedUsers — My diary also keeps entries whose matter the
+   *  viewer is responsible for, even when the event's own assignees name
+   *  other counsel. */
+  matterAssignedIds?: string[];
   /** ROUND 37 (owner spec 2026-11-30): the event type's colour name —
    *  drives the per-type indicator dot (the Dashboard calendar's exact
    *  grammar: hearings, meetings, deadlines, lease expiries … each
@@ -75,9 +81,11 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
   const todayDate = useMemo(() => new Date(`${today}T00:00:00`), [today]);
   const [monthOffset, setMonthOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
-  // ROUND 22: My diary (the default, like the diary view) | Firm diary — the
-  // visibility toggle over the dots. Local state — a matter-scoped view.
-  const [diaryScope, setDiaryScope] = useState<CalendarDiaryScope>("mine");
+  // ROUND 48 (owner spec 2026-12-03, CHECK DATES §1): Firm diary is the
+  // DEFAULT — opening ALOA → Court Mode shows the full firm schedule at a
+  // glance in CHECK DATES before the lawyer narrows to My diary. Local
+  // state — a matter-scoped view.
+  const [diaryScope, setDiaryScope] = useState<CalendarDiaryScope>("firm");
 
   // ROUND 25: the diary AUTO-JUMP — switch the calendar to the focused
   // month and select/highlight the day. Runs once per new focus value;
@@ -90,21 +98,20 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
     setSelected(focusDayKey);
   }, [focusDayKey, todayDate]);
 
-  // ROUND 22 → ROUND 37: the scope filter — this matter's dates always
-  // show; other matters' dots in Firm diary, or in My diary when the viewer
-  // attends OR created the item (the 2026-11-30 fix: an on-the-fly entry
-  // with no assignees vanished from My diary even though its creator was
-  // staring right at it — Nov 19's "empty diary" report).
+  // ROUND 22 → ROUND 48: the scope filter — this matter's own dates always
+  // show; the other matters' entries in Firm diary, or in My diary when the
+  // viewer OWNS the entry: created it (dictated via Vox or typed), is an
+  // assignee/attendee, or is responsible for the entry's matter (the
+  // 2026-12-03 owner spec — the old filter matched attendee-or-creator
+  // only, so an entry with other counsel assigned on the viewer's matter,
+  // or a matter-responsible viewer with no event assignees at all, fell
+  // out of My diary while Firm diary kept showing it). The one tested
+  // rule lives in courtModeUtils.calendarEntryBelongsToViewer.
   const visibleEntries = useMemo(
     () =>
       diaryScope === "firm"
         ? entries
-        : entries.filter(
-            (entry) =>
-              entry.matterId === matterId ||
-              entry.attendeeIds.includes(viewerId) ||
-              entry.createdById === viewerId,
-          ),
+        : entries.filter((entry) => calendarEntryBelongsToViewer(entry, viewerId, matterId)),
     [entries, diaryScope, matterId, viewerId],
   );
 
@@ -192,7 +199,11 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
       </div>
       <div className="grid grid-cols-7">
         {grid.days.map((date) => {
-          const key = dayKeyOf(date.toISOString());
+          // ROUND 48: the cell keys on the date's OWN local parts — the same
+          // local-day rule the entries key on (never the UTC projection,
+          // which can shift a day at offset/DST edges and make the dots
+          // disagree with the tapped-day agenda).
+          const key = localDayKeyOfDate(date);
           const dayEntries = byDay.get(key) || [];
           const inMonth = date.getMonth() === anchor.getMonth();
           const isToday = key === today;
@@ -220,12 +231,16 @@ export const MiniCalendar: React.FC<MiniCalendarProps> = ({
               {/* ROUND 37: one dot per distinct EVENT TYPE that day — the
                   Dashboard calendar's exact colour grammar (hearing /
                   meeting / deadline / lease-expiry … all read at a glance). */}
+              {/* ROUND 48 (CHECK DATES §2): h-1.5 is load-bearing — a
+                  dot span with width and no height renders at 0px
+                  (empty flex item), which is exactly why the owner's
+                  screenshots showed dates with entries and NO dots. */}
               {dayEntries.length ? (
                 <span className="flex h-1.5 items-center gap-0.5" aria-hidden="true">
                   {dotsForDay(dayEntries).map((dot) => (
                     <span
                       key={dot.key}
-                      className={`w-1.5 rounded-full ${dot.className}${isSelected ? " ring-1 ring-white/70" : ""}`}
+                      className={`h-1.5 w-1.5 rounded-full ${dot.className}${isSelected ? " ring-1 ring-white/70" : ""}`}
                     />
                   ))}
                 </span>

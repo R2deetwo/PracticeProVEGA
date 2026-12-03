@@ -109,7 +109,11 @@ describe('Round 37 — C: the Dashboard dots reach Court Mode and Vox; My diary 
   });
 
   it('My diary keeps items the viewer created (the Nov 19 empty-diary fix)', () => {
-    expect(mini).toContain('entry.createdById === viewerId');
+    // ROUND 48: the ownership rule moved to the ONE tested predicate
+    // (calendarEntryBelongsToViewer) — the mini-calendar delegates to it
+    // instead of re-deriving the filter inline.
+    expect(mini).toContain('calendarEntryBelongsToViewer(entry, viewerId, matterId)');
+    expect(utils).toContain('entry.createdById === viewerId');
     expect(utils).toContain('created_by === ctx.viewerId');
     expect(utils).toContain('anyCreatedMine');
   });

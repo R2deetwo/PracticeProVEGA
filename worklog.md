@@ -21959,3 +21959,80 @@ title + adjourned line + provenance + custom-purpose anchoring).
 baseline) · design-tokens gate green (gray=0, rounded-xl 74/74 held) ·
 vitest **4545 passed + 1 skipped** (was 4543 — +2 net after the endorsement
 assertion update) · web build ✓ (28.6s) · `npx cap sync android` ✓.
+
+---
+
+Task ID: 83 (ALOA CHECK DATES + dark-mode legibility + event creator stamps) · Agent: GLM ·
+Owner spec 2026-12-03 (screenshots image_cb1b65.png / image_cb1b82.png /
+image_cb1b86.png): Firm Diary default, My Diary ownership matching,
+visible colour-coded dots, drawer-wide dark-mode contrast.
+
+**1. CHECK DATES defaults to Firm Diary + the My-diary ownership engine.**
+- MiniCalendar: the scope toggle now opens on "firm" — the lawyer sees the
+  full firm schedule at a glance before narrowing to "mine" (was "mine").
+- The My-diary filter moved to ONE tested predicate —
+  `courtModeUtils.calendarEntryBelongsToViewer(entry, viewerId, matterId)` —
+  matching when ANY: (1) `createdById === viewerId` (created/dictated by the
+  viewer — the unlinked dictated arraignment case), (2) `attendeeIds`
+  includes the viewer (assignee/attendee), (3) `matterAssignedIds` includes
+  the viewer (responsible for the entry's MATTER, independent of the
+  event's own assignees) — plus the open matter's own dates always show.
+  MatterBriefing now feeds `matterAssignedIds: eventMatter?.assignedUsers`.
+- Root cause of the vanishing entries: `events.created_by` was NEVER stamped
+  by any client path (TriageCard's Vox save, EventForm, buildOutcomePlan)
+  and createItem did not stamp it server-side — ownership matching had
+  nothing to key on. Fixed at every level: `createItem` stamps
+  `created_by: auth.userId` for events when absent (server-enforced,
+  client stamps respected), plus optimistic client stamps in TriageCard
+  (`created_by: currentUser?.id`), EventForm, and buildOutcomePlan
+  (`created_by: ctx.viewerId`).
+- NEW idempotent migration `backfillEventCreators` (convex/migrations.ts,
+  internalMutation, dryRun + limit): stamps `created_by` on existing events
+  from their linked voiceCaptures row (author = capture.userId; matches the
+  client-UUID `id` and the Convex `_id` string — linkCapture callers pass
+  both shapes). Already-stamped rows never touched; unlinked rows reported
+  as noCaptureLink. Run: `npx convex run migrations:backfillEventCreators
+  -- '{"dryRun":false}'` — this stamps the owner's existing Dec 1 / Dec 4
+  dictated entries so they appear in My Diary immediately.
+
+**2. The category dots actually render.**
+- Root cause: the dot spans carried `w-1.5 rounded-full` and NO height — an
+  empty flex item with width-only renders at 0px, so dates with entries
+  showed no dots while the tapped-day agenda (same byDay map) worked.
+  Now `h-1.5 w-1.5 rounded-full` (+ the ring-1 ring-white/70 contrast ring
+  inside the blue selected pill). Multiple entries/categories stack as
+  multiple dots (one per distinct event type, capped at four) in BOTH
+  Firm and My scopes — dots and agenda read the SAME scope-filtered list.
+- Grid cells now key on `localDayKeyOfDate(date)` (format.ts — the date's
+  OWN local parts) instead of `dayKeyOf(date.toISOString())` (UTC
+  projection, can shift a day at offset/DST edges) — the grid and the
+  entries can never disagree about which day an entry sits on.
+
+**3. Drawer-wide dark-mode contrast (.dark .aloa-drawer).**
+- Root cause: the P4 semantic tokens (text-strong/body/subtle,
+  bg-surface(-2), border-hairline/edge) alias LIGHT slate values and are
+  NOT flipped in `.dark` — inside the ALOA drawer they rendered
+  dark-on-dark text (matter title "Chinedu and Sons", the "December 2026"
+  month label, selected-date card titles) and bright slate-100 boxes
+  ("No next date recorded.", the CHECK DATES agenda).
+- Fix: `aloa-drawer` scope class on AloaPanel's root (mounts Ask | Vox |
+  Court — the Stage-3 scope-class pattern from .app-skin-vega) +
+  `.dark .aloa-drawer` re-resolves the tokens to the zinc dark ramp
+  (strong→zinc-100, body→zinc-300, subtle/muted→zinc-400, surface-2→
+  zinc-800, borders zinc-700/600). Explicit `dark:*` utilities still win
+  (later in the sheet), so already-dark-paired components are untouched.
+
+**Tests:** NEW tests/unit/aloaCourtDates.test.ts (13 source-contract pins:
+firm default, predicate delegation, dots h-1.5, localDayKeyOfDate grid keys,
+aloa-drawer class + CSS token flip, all four creator stamps, the backfill
+migration); courtModeUtils.test.ts +9 (the ownership predicate's three rules
++ always-show + non-match + matter-roster fallback; localDayKeyOfDate vs
+dayKeyOf agreement); round37 + courtModeInlineEdit + aloaCourtModeEntry
+pins updated to the moved rule / new default / MiniCalendar cap 300→350
+(documented in the assertion title).
+
+**Gates (all green):** root tsc 0 errors · convex tsc 0 errors · eslint 0
+errors / 79 warnings (= HEAD's 79, ratchet held; ui-primitives 2169 =
+baseline; design-tokens gray=0, rounded-xl 74/74 held) · vitest **4567
+passed + 1 skipped** (was 4545 — +22) · web build ✓ (27.4s) ·
+`npx cap sync android` ✓.

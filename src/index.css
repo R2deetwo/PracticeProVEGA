@@ -502,6 +502,32 @@ body {
   --color-dim-950: 250, 250, 250;
 }
 
+/* ─── R48 (owner spec 2026-12-03): ALOA drawer dark-mode semantic tokens ──
+ * The P4 semantic tokens (text-strong/body/muted/subtle, bg-surface(-2),
+ * border-hairline/edge) alias LIGHT slate values and are NOT flipped in
+ * `.dark` — inside the ALOA drawer they rendered dark-on-dark text (the
+ * matter summary title, the month navigation label, the selected-date
+ * event-card titles) and bright slate-100 boxes ("No next date recorded.",
+ * the CHECK DATES selected-day agenda).
+ * Scope: the ALOA drawer container ONLY (`aloa-drawer` sits on AloaPanel's
+ * root div, which mounts every pane — Ask, Vox, Court) — the same
+ * Stage-3 scope-class pattern `.app-skin-vega` uses: a closer variable
+ * ancestor than html/:root for every element inside the drawer, so the
+ * tokens resolve to the zinc dark ramp there while the rest of the app
+ * keeps its own migration path. Explicit `dark:*` utilities on an element
+ * still win (they generate later in the sheet than the var reference),
+ * so already-dark-paired components are untouched. */
+.dark .aloa-drawer {
+  --text-strong:   var(--color-zinc-100);  /* matter titles, month label, card headings */
+  --text-body:     var(--color-zinc-300);  /* suit no., court lines, responsible counsel */
+  --text-muted:    var(--color-zinc-400);
+  --text-subtle:   var(--color-zinc-400);  /* timestamps, category subtitles */
+  --bg-surface:    var(--color-zinc-950);
+  --bg-surface-2:  var(--color-zinc-800);  /* the agenda/empty-state cards: dark elevated, never bright */
+  --border-subtle: var(--color-zinc-700);
+  --border-strong: var(--color-zinc-600);
+}
+
 /* ===== Midnight Royal (deep navy) ===== */
 html.theme-midnight {
   /* Remap the zinc palette to slate-navy values */

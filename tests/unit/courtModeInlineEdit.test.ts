@@ -89,15 +89,16 @@ describe('ROUND 22 — the Court Mode calendar diary toggle', () => {
     expect(calendar).not.toMatch(/cause ?list/i);
   });
 
-  it('My diary is the default; this matter\'s own dates always show; the firm view shows all', () => {
+  it('Firm diary is the default (ROUND 48 owner spec 2026-12-03); this matter\'s own dates always show; the firm view shows all', () => {
     const calendar = read('src/components/aloa/court/MiniCalendar.tsx');
-    expect(calendar).toContain('useState<CalendarDiaryScope>("mine")');
-    // ROUND 37 (2026-11-30): My diary ALSO keeps items the viewer CREATED —
-    // the on-the-fly-entry scope fix (owner: "My Diary vs Firm Diary … rather
-    // than showing empty/missing entries when items exist").
-    expect(calendar).toContain('entry.matterId === matterId ||');
-    expect(calendar).toContain('entry.attendeeIds.includes(viewerId) ||');
-    expect(calendar).toContain('entry.createdById === viewerId');
+    // ROUND 48 (owner spec 2026-12-03, CHECK DATES §1): the DEFAULT scope is
+    // Firm diary — the lawyer sees the full firm schedule at a glance in
+    // CHECK DATES before narrowing to My diary (was "mine" through ROUND 37).
+    expect(calendar).toContain('useState<CalendarDiaryScope>("firm")');
+    // The My-diary ownership filter delegates to the ONE tested predicate
+    // (calendarEntryBelongsToViewer — created / assigned / matter-responsible;
+    // the on-the-fly-entry scope fix of 2026-11-30 lives on inside it).
+    expect(calendar).toContain('calendarEntryBelongsToViewer(entry, viewerId, matterId)');
     expect(calendar).toContain('diaryScope === "firm"');
   });
 

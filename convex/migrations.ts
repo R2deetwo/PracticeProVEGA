@@ -442,3 +442,89 @@ export const backfillVmsEntitlementFlags = internalMutation({
     };
   },
 });
+
+// ─── ROUND 48 (owner spec 2026-12-03, CHECK DATES §1): event creator backfill ──
+//
+// `events.created_by` was never stamped by the generic createItem path —
+// every client-created event (Vox quick-capture dictations, EventForm,
+// Court Mode NEXT DATE) reached the table with no creator. My-diary
+// ownership matching keys on that field, so the viewer's OWN dictated
+// entries (e.g. the Dec 1 arraignment / Dec 4 adjourned hearing) appeared
+// in Firm Diary but vanished from My Diary — nothing connected them to
+// their author.
+//
+// The truth source for the author of a dictated event is the voiceCaptures
+// row that saved it: TriageCard's save path calls linkCapture({ eventId })
+// at the moment the event is created, and every capture row is
+// ownership-stamped (`userId` = the recording lawyer) and firm-scoped.
+// This backfill stamps `created_by` on every events row where it is
+// empty, resolving the author from the linked capture (by the event's
+// client UUID `id` or its Convex `_id` string — linkCapture callers pass
+// both shapes).
+//
+// STRICTLY ADDITIVE + idempotent:
+//   • rows that already have a created_by are never touched;
+//   • rows with no linked capture are left untouched and reported;
+//   • safe to re-run any number of times.
+// Internal execution only (never public-internet callable): the Convex
+// dashboard function runner, or `npx convex run
+// migrations:backfillEventCreators -- '{"dryRun":false}'`.
+export const backfillEventCreators = internalMutation({
+  args: { dryRun: v.optional(v.boolean()), limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    // capture eventId → the recording lawyer (first capture wins; a
+    // tombstoned capture's link is still a valid authorship record —
+    // deleting the AUDIO never un-authors the diary entry it produced).
+    const captures = (await ctx.db.query("voiceCaptures").collect()) as any[];
+    const authorByEventId = new Map<string, string>();
+    for (const capture of captures) {
+      const linkedEventId = capture.eventId ? String(capture.eventId) : "";
+      if (linkedEventId && capture.userId && !authorByEventId.has(linkedEventId)) {
+        authorByEventId.set(linkedEventId, String(capture.userId));
+      }
+    }
+
+    const events = (await ctx.db.query("events").collect()) as any[];
+    let alreadyStamped = 0;
+    let stamped = 0;
+    let noCaptureLink = 0;
+    let patched = 0;
+    const sample: any[] = [];
+
+    for (const event of events) {
+      if (args.limit && patched >= args.limit) break;
+      if (event.created_by && String(event.created_by).trim() !== "") {
+        alreadyStamped++;
+        continue;
+      }
+      // The linkCapture callers pass the client UUID (`id`) or the Convex
+      // `_id` string — resolve both shapes.
+      const author =
+        authorByEventId.get(String(event.id || "")) ||
+        authorByEventId.get(String(event._id || ""));
+      if (!author) {
+        noCaptureLink++; // a typed/imported row with no dictation link — nothing to resolve
+        continue;
+      }
+      if (args.dryRun !== false) {
+        if (sample.length < 50) sample.push({ eventId: String(event._id), title: event.title, author });
+      } else {
+        await ctx.db.patch(event._id, { created_by: author });
+        patched++;
+        if (sample.length < 50) sample.push({ eventId: String(event._id), title: event.title, author });
+      }
+      stamped++;
+    }
+
+    return {
+      dryRun: args.dryRun !== false,
+      totalEvents: events.length,
+      captureLinks: authorByEventId.size,
+      alreadyStamped,
+      stamped,
+      noCaptureLink,
+      rowsPatched: patched,
+      sample,
+    };
+  },
+});

@@ -134,6 +134,10 @@ export const MatterBriefing: React.FC<MatterBriefingProps> = ({
             purpose: event.type || "Hearing",
             date: event.date,
             attendeeIds: eventAssignees.length > 0 ? eventAssignees : (eventMatter?.assignedUsers || []),
+            // ROUND 48 (CHECK DATES §1): the matter's own roster — an
+            // independent My-diary match when the event's assignees name
+            // other counsel (the viewer is responsible for the MATTER).
+            matterAssignedIds: eventMatter?.assignedUsers || [],
             eventTypeColor: isAtriumAuto ? "orange" : typeColorByName.get(event.type),
             createdById: (event as { created_by?: string }).created_by,
           };

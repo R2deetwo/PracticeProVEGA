@@ -123,6 +123,20 @@ export const formatElapsed = (ms: number): string => {
  *  garbage like "Invalid Da" (the source of the NaN rendering). */
 export const dayKeyOf = (dateISO: string | null | undefined): string => safeDayKeyOf(dateISO) ?? "";
 
+/** ROUND 48 (owner spec 2026-12-03, CHECK DATES §1): local YYYY-MM-DD from a
+ *  Date's OWN local parts — never the UTC projection. The calendar GRID
+ *  cells must key on exactly the same local day the entries key on
+ *  (`dayKeyOf(entry.date)`): `date.toISOString()` projects local midnight
+ *  to UTC, and a re-parse round-trip can shift a day at offset/DST edges —
+ *  the grid dots and the day-agenda must never disagree about which day an
+ *  entry sits on. */
+export const localDayKeyOfDate = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 /** ROUND 25: the shared strict resolver — null when the value is missing,
  *  malformed or unparseable (one definition for every Court Mode surface). */
 export const safeDayKeyOf = (dateISO: string | null | undefined): string | null => {

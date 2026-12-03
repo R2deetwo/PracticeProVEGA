@@ -317,6 +317,10 @@ export const EventForm: React.FC<EventFormProps> = ({ matters, users, appMode, e
             court: isCourtEventType ? court : undefined,
             judicialDivision: isCourtEventType ? judicialDivision : undefined,
             assignedUsers: Array.from(assignedUsers),
+            // ROUND 48 (owner spec 2026-12-03, CHECK DATES §1): the creator
+            // stamp — My-diary ownership keys on it (the server re-stamps
+            // on createItem; this keeps the optimistic row correct too).
+            created_by: currentUser?.id,
             // Parse the reminder value at submit time. Empty / invalid → fallback to 1.
             reminder: reminderEnabled ? {
                 value: Math.max(1, parseInt(reminderValueStr, 10) || 1),
