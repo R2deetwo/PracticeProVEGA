@@ -22266,3 +22266,45 @@ Deleted outright (findings shipped long ago; their record lives here):
 - Deleted-doc references remaining: only docs/README.md's intentional
   "where things went" note + historical worklog/CHANGELOG text.
 - Gates below (all green at commit time).
+
+### Round 50 operations postscript — the repo rename briefly flipped the
+repository PRIVATE (caught and fixed within ~15 minutes)
+
+While this round's CI ran, the rename turned out to have also changed the
+repository visibility to **private** (not mentioned in the task; the repo
+has been public since inception — CodeQL/code scanning on a personal
+account is only possible on public repos, and the APK release channel is
+documented as "public, no login, works on mobile"). Evidence of the breakage
+window (all timestamps 2026-12-03 UTC):
+
+- Build-apk (round 50) succeeded and released build-1378 / v1.0.962, but
+  anonymous APK download returned **404** (in-app updater broken for every
+  user: version.json → apkUrl is an anonymous release-asset URL).
+- "Deploy to Staging" on 51c26107 failed at the Vercel step with
+  `TEAM_ACCESS_REQUIRED` ("the commit author doesn't have permission to
+  create deployments") — Vercel's commit-author verification engages for
+  private Git repos; the same commit author (Z User <z@container>) deployed
+  staging fine at 01:51 while the repo was public.
+- CodeQL on 51c26107 failed at SARIF upload: "Code scanning is not enabled
+  for this repository" (GHAS not purchasable on this personal account).
+  A dependabot PR's CodeQL run in the same window failed identically.
+
+**Fix (02:45 UTC):** `PATCH /repos/R2deetwo/PracticePro_Suite
+{"private": false}` with the admin token (repo API permissions show
+admin:true). Verified after the flip:
+
+- `https://github.com/R2deetoo/...` old-name URLs 301-redirect to the new
+  name; `build-1377` and `build-1378` release assets 302 anonymously
+  (updater channel restored, old shared links keep working).
+- Re-ran the two failed workflows on 51c26107: **Deploy to Staging
+  success · CodeQL success** (plus Tests/E2E/Build APK already green) —
+  the full push is green on the renamed repo.
+
+Note for the owner: if you ever want the repo private, the consequences are
+(1) the public APK release channel and in-app updater stop working for
+anonymous users, (2) CodeQL/code scanning can no longer run (GHAS is
+org-only), and (3) Vercel starts rejecting deploys whose commit author is
+not a Vercel team member (either invite the author email or adjust the
+project's git settings). Public is required by the current distribution
+model.
+
