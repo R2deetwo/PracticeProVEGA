@@ -6,7 +6,7 @@ const path = require('path');
 const https = require('https');
 
 const TOKEN = process.env.GH_TOKEN || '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';
-const REPO = 'R2deetwo/PracticeProVEGA';
+const REPO = 'R2deetwo/PracticePro_Suite';
 const BRANCH = 'main';
 
 function apiRequest(method, urlPath, body) {

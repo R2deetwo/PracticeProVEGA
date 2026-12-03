@@ -22189,3 +22189,80 @@ errors / 79 warnings (= HEAD's 79, ratchet held; ui-primitives 2169 =
 baseline after converting all five new raw buttons to ui primitives ·
 design-tokens gray=0, rounded-xl 74/74 held) · vitest **4617 passed + 1
 skipped** (was 4567 — +50) · web build ✓ (36.2s) · `npx cap sync android` ✓.
+
+---
+
+## ROUND 50 (2026-12-03) — repository renamed to PracticePro_Suite + documentation debt cleanup
+
+**Task (owner):** "have you updated the readme and other repo info (ps. I
+just renamed the repository to PracticePro_Suite) make all the necessary
+changes to the repo please. we also have a lot of outdated documents in the
+repo so let us get rid of them and update the ones that we need to keep to
+reflect the correct new details."
+
+### 1. Repo rename sweep (GitHub refs only)
+
+- `git remote set-url origin` → `…/R2deetwo/PracticePro_Suite.git` (token
+  preserved from the old remote; `git fetch` against the new name verified).
+- README.md: title → "# PracticePro Suite"; clone/cd instructions; repo-map
+  line no longer lists the deleted "archive"; the intro notes the rename
+  date and that GitHub redirects the old name.
+- `.github/workflows/build-apk.yml` (both APK_URL lines, 410 + 437) and
+  `scripts/r67-dispatch.cjs` / `r67-poll.cjs` / `update-workflow-via-api.cjs`
+  (REPO constants) → new repo name; `public/version.json` apkUrl likewise
+  (old release links redirect anyway).
+- `docs/brand/BRAND_CLARITY_RUNBOOK.md` releases URL + the "Repo rename out
+  of scope" bullet flipped to DONE; `docs/brand/BRAND_CONSISTENCY_AUDIT.md`
+  D6 row (the tracked brand debt) → DONE; `docs/ops/BRANCH_PROTECTION.md`
+  rulesets API path; `docs/testing/PUSH_VERIFICATION_PROTOCOL.md` example
+  asset URL.
+- DELIBERATELY UNCHANGED: every `practice-pro-vega.vercel.app` /
+  `staging-practice-pro-vega.vercel.app` / workers.dev mirror URL (the
+  Vercel project and deployment domains did NOT change — verified live
+  before editing), the `practiceprovega@gmail.com` Brevo sender (an email
+  address, not a repo ref), the Convex project names, and all historical
+  worklog/CHANGELOG text (history is not rewritten).
+
+### 2. Outdated documents removed (owner-directed; worklog = permanent record)
+
+Deleted outright (findings shipped long ago; their record lives here):
+- Root R75-era audit/remediation reports: `ATRIUM_AUDIT_R75.md` (60 KB),
+  `DEEP_AUDIT_R75.md` (47 KB), `ATRIUM_ROUND_A2_PORTAL_LAYER_REMEDIATION.md`,
+  `ATRIUM_ROUND_B_MONEY_TRUTH_REMEDIATION.md`,
+  `ATRIUM_ROUND_F_FINANCIAL_OPERATIONS.md`,
+  `VEGA_FINANCIAL_TRUTH_REMEDIATION.md`, `PRODUCT_CLAIMS_AUDIT.md` (R27),
+  `SAAS_HARDENING_PLAN.md` (Rounds 10-17 program, long completed).
+- `docs/archive/` in full (48 superseded specs/prompts/strategies/fix-logs)
+  — the old "never delete" policy is retired with it.
+- `docs/ui-audit/` screenshots (152 PNGs); the four findings files
+  (aloa-fab CHANGES/FINDINGS, apk-layout FINDINGS/ROUTE_MATRIX) are KEPT
+  because they carry open follow-ups cited by code comments
+  (PaneLayout.tsx, LayoutDebugOverlay.tsx, layout-viewport.spec.ts).
+- `audit-shots/` + `test-results/` deleted and added to `.gitignore`.
+- `upload/` (595 files), `tool-results/` (45), `audit-results/` (7) —
+  already gitignored but still tracked; now untracked (`git rm --cached`),
+  files remain on local disk per the documented intent in docs/README.md.
+- Test fix: `tests/unit/roundFWave4.test.ts` "the round document exists and
+  records the audit" pin removed with its doc (the block asserted only the
+  deleted file's contents; the code-contract pins above it are untouched).
+
+### 3. Keepers updated
+
+- `docs/README.md`: SAAS_HARDENING_PLAN row removed; "Where things went" and
+  the doc policy rewritten — superseded docs are now DELETED at owner
+  direction (2026-12-03), worklog is the permanent record.
+- `ARCHITECTURE.md` / `CONTRIBUTING.md` / `RUNBOOK.md`: SAAS_HARDENING_PLAN
+  companion references dropped.
+- `CHANGELOG.md`: unreleased entry for the rename + cleanup.
+- Kept as active docs (verified referenced by code/tests/toolchain):
+  DESIGN.md, STYLE_GUIDE.md, APP_UI_SEPARATION.md, COLOR_SCHEME.md,
+  ALOA_LOGO/PRACTICE_PRO_LOGO, PRACTICE_PRO_APP_MARKDOWN, docs/audits
+  (phase0 UX program), docs/proposals (Nov workstreams), docs/adr, docs/ops,
+  docs/brand, docs/design, docs/worklog monthly archive.
+
+### Verification
+
+- `git grep 'R2deetwo/PracticeProVEGA'` outside worklog history → 0 hits.
+- Deleted-doc references remaining: only docs/README.md's intentional
+  "where things went" note + historical worklog/CHANGELOG text.
+- Gates below (all green at commit time).
