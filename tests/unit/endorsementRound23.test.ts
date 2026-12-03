@@ -36,13 +36,17 @@ describe('ROUND 23 §1 — the redundant quick-notes pencil mode and the Endorse
     expect(chat).toContain("openModal('saveToNote', null, { content })");
   });
 
-  it('the Record outcome composer records an Endorsement directly — no Endorsement | Note split toggle', () => {
+  it('ROUND 49 (owner spec, image_cddce7): the composer defaults to Endorsement and now offers the CASE NOTE route — a classifier-suggested Endorsement | Case Note segmented control (the old dumb Endorsement | Note toggle never returns)', () => {
     const composer = read('src/components/aloa/court/OutcomeComposer.tsx');
     expect(composer).not.toContain('SegmentedToggle');
     expect(composer).not.toContain('onNoteTypeChange');
     expect(composer).not.toContain(`{ value: "user", label: "Note" }`);
-    expect(composer).toContain('const noteType = "endorsement" as const');
-    expect(composer).toContain('Save endorsement');
+    // The classifier routes registry-search / follow-up text to a case note.
+    expect(composer).toContain('classifyCourtIntent(text)');
+    expect(composer).toContain('setNoteType(suggestedIntent === "case_note" ? "user" : "endorsement")');
+    expect(composer).toContain('setNoteTypeTouched(true)');
+    expect(composer).toContain('"Save Case Notes & Add to Diary"');
+    expect(composer).toContain('"Save endorsement"');
   });
 });
 

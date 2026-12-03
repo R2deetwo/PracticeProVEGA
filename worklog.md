@@ -22053,3 +22053,139 @@ stamped 2, noCaptureLink 4, totalEvents 6), then dryRun=false: rowsPatched
 (represented by us), Other side (represented by Mark Johnson)" + "Arraignment
 of Femi Owolabi and Rashid") — they now carry created_by = the recording
 lawyer, so My Diary shows them immediately.
+
+---
+
+## ROUND 49 (2026-12-03) — calendar scroll architecture + Nigerian-legal-aware New Matter + legal WhatsApp parity + Court Mode intent routing
+
+**Owner directives (three, one message):** (a) the pending commits since
+ad9a70e5 had not gone to production — dispatched FIRST; (b) CalendarView
+week/day time-grid had TWO nested vertical scrollbars and the MON 30 … SUN 6
+header row scrolled away with the hours (image_cd7be4/cd7bff); (c) two
+connected upgrades — Nigerian-legal-aware New Matter creation (image_cd0026)
++ legal-side WhatsApp integration parity with automated tests, PLUS the Court
+Mode / Vox / Endorsements intelligence round (image_cddce7).
+
+**Deploy-first:** production deploy workflows dispatched pinned to 0bf9df6a
+(the round-48 follow-ups: backfill workflow + bot version bumps + worklog);
+both SUCCESS, live version.json serves sha 0bf9df6a, status healthy.
+
+**1. Calendar week/day time-grid — ONE scrollbar, pinned headers.** Root
+cause: the day-columns wrapper carried `overflow-x-auto`, which per CSS
+computes overflow-y to auto too — a SECOND nested vertical scrollbar — while
+the per-column `sticky top-0` headers bound to that (vertically)
+non-scrolling inner box, so they never pinned while the outer container
+scrolled the hours. New architecture: ONE `overflow-auto` scroll container
+(scrollContainerRef) holding a single flex-col `min-w-max` wrapper whose
+width is driven by the body row (gutter + 7 min-w columns) — the pinned
+header row and the body row get identical widths BY CONSTRUCTION; the header
+row is `sticky top-0` (pins against the one scroll container) with its corner
+cell `sticky left-0`; the body time gutter is `sticky left-0`; heights
+explicit (h-10 header + 24 × 80px = h-[1920px] body) so no min-h-full
+percentage cycle can re-create nested overflow. In-column hour math dropped
+the +40 header offset (grid lines at i*80, currentTimeTop without +40,
+events container without mt-10); the round-37 day-start formula
+(40 + dayStartHour*80 − 10) stays EXACT because the pinned header still
+occupies the first 40px of the scroll flow.
+
+**2. Nigerian-legal-aware New Matter (image_cd0026).** New pure module
+`src/utils/matterNomenclature.ts` — the nomenclature matrix keyed on matter
+type + court + originating process: criminal → Prosecution / Complainant vs
+Defendants (Firm Reps defaults to Defendants — private firms defend; the
+Prosecution side stays selectable with one-tap Nigerian prosecution presets:
+Commissioner of Police, State / Attorney-General, FRN, Private Complainant /
+Prosecutor; helper note "Representing the defendant / accused"; Charge Sheet
+/ Information placeholder); civil → Claimants / Defendants (Writ of
+Summons); matrimonial/petition → Petitioners / Respondents (Petition);
+application / fundamental rights / judicial review → Applicants /
+Respondents (Originating Motion / Originating Summons); appellate →
+Appellants / Respondents (Notice of Appeal). Court-room placeholders are
+family-aware. This REPLACES the old originating-process substring heuristic
+that mislabelled "Writ of Summons" matters as Applicant/Respondent.
+MatterForm + SmartMatterModal NO LONGER blind-default the court to Federal
+High Court — both start unselected ("-- Select Court --") until inferred
+from event/transcript context (matterPrefillFromEvent passes the event's
+court when it recorded one) or chosen by the user. Event → matter prefill
+now carries the hearing date into Next Adjourned / Hearing Date (editable)
+and seeds the party lists per side (adversarial captions split whole sides;
+arraignment-style criminal titles put the co-accused on the Defendants
+side) — wired through matterPrefillFromEvent → ModalLayer + DockedModal →
+MatterForm's initialContext reader; the link-back to the source event keeps
+working unchanged.
+
+**3. Legal-side WhatsApp parity.** The pipeline now runs the property-side
+architecture end-to-end for MATTERS: `convex/proactive.ts` sendCourtReminders
+(7/3/1-day milestones) now (a) keeps the internal lawyer reminder
+(assignedUsers, tenantIds path), (b) ADDS the represented CLIENT reminder —
+resolved STRICTLY from matter.clientId's own contact record (never parties /
+opposing counsel) with a valid Nigerian WhatsApp number
+(`convex/legalCourtReminderLogic.ts` — normaliseNgPhone), client-safe text
+(template: title/suit no., court + courtroom, date, chambers line — no
+internal markers), embedded recipientPhone so the dispatcher's
+dispatch-time opt-out check covers it; (c) matters with no explicit
+nextAdjournedDate fall back to their earliest upcoming matter-linked COURT
+HEARING event (one by_firm events pass, alias set); (d) dedup keys are now
+`matter:<id>:hearing:<YYYY-MM-DD>:offset:<days>:to:<recipientKey>` — matter
+edit / re-save never double-sends, a MOVED hearing legitimately re-arms —
+and the legacy pre-round-49 markers are still honoured (no upgrade
+double-send); (e) EVERY court reminder now writes an automation_logs row
+carrying matterId + matterTitle + messageType "court_reminder" linked to the
+scheduled row (status sync by the dispatcher). Schema: automation_logs gains
+matterId/matterTitle + court_reminder/court_update message types + a
+by_matter index; logAutomation accepts them. Manual quick-send:
+`src/utils/legalMessageTemplates.ts` — client-safe court-date reminder /
+post-court adjournment update / filing-fee milestone templates +
+clientSafeCourtSummary (strips jacket scaffolding + internal markers) +
+clientWhatsAppNumber (080… → 234…); the Endorsements composer gained the
+one-click "Client Update" button (recipient resolved ONLY from the matter's
+own client contact with a valid number; send through the SAME gated public
+action ComposeModal uses; honest sent/simulated/failed toasts; audit row
+messageType "court_update" + matter link + firm-activity log). Sent tab
+renders a Matter chip for matter-linked rows; message-type labels shipped
+(Court Date Reminder / Court Update).
+
+**4. Court Mode / Vox / Endorsements intelligence (image_cddce7).** New
+deterministic classifier `classifyCourtIntent` (courtModeUtils.ts): a
+dictated/typed registry-search / follow-up passage ("check up on when it
+came up last", "conduct a registry search at the appeals section and
+commercial division", "obtain the appeal number") routes as a CASE NOTE
+(noteType "user" → the matter's Notes surface) — mixed outcome+follow-up
+input stays an endorsement with the follow-ups as separately extracted
+one-tap tasks. The OutcomeComposer now carries a classifier-SUGGESTED
+Endorsement | Case Note segmented control (an explicit pick is never
+overridden) with the unified CTA "Save Case Notes & Add to Diary"
+(case-note mode). Case notes save as the structured CASE NOTE jacket (Date /
+Case Notes / Action Items as separate "- " bullet lines / Next Adjourned
+Date — sections separated by vertical spacing; formatCaseNoteJacket +
+formatActionItemsAsBullets). "Open in Vox with Context" bridges Court → Vox
+(panel mode switch carrying the draft text; the Vox pane renders a From
+Court Mode handoff card with Copy + Dismiss; the Court draft persists
+either way). The Endorsements tab gained one-click "Convert to Case Note"
+(caseNoteFromEndorsementJacket — deterministic relabel, words and dates
+never change, no re-recording). Dictation grounding (voiceCapture.ts
+ENDORSEMENT_FORMAT_SYSTEM_PROMPT rules 6b/6c): court divisions / sections /
+registries are NEVER substituted or invented — "appeals section" stays
+"appeals section", never rewritten as "anti-corruption division"; uncertain
+proper nouns / numbers keep the speaker's words flagged "(?)".
+
+**Tests (all mocked — zero live gateway calls):** matterNomenclature.test.ts
+(+22: the five families, criminal defaults/presets/placeholders, no-blind-FHC
+pins on both forms, Writ-of-Summons regression, event prefill
+date/party-sides, layer wiring); legalWhatsapp.test.ts (+24: 7/3/1 ladder,
+dedup key composition + legacy honouring, strict client-only resolution
+matrix incl. archived/missing/invalid phone, client-safe vs lawyer templates,
+manual template trio + clientSafeCourtSummary marker-stripping, scheduler /
+schema / logAutomation / one-click wiring source contracts);
+courtModeIntent.test.ts (+4: owner's registry-search passage routes as case
+note, mixed stays endorsement, bullet formatting, case-note jacket,
+buildOutcomePlan user/endorsement split, convert-relabel, composer/Vox-bridge
+contracts, grounding rules, calendar single-scrollbar architecture pins).
+Pins updated to the new contracts: courtModeUtils (case note now jacketed),
+endorsementRound23 (the round-49 smart segmented control replaces the "no
+toggle" pin), aloaCourtModeEntry (OutcomeComposer cap 250→350, documented).
+
+**Gates (all green):** root tsc 0 errors · convex tsc 0 errors · eslint 0
+errors / 79 warnings (= HEAD's 79, ratchet held; ui-primitives 2169 =
+baseline after converting all five new raw buttons to ui primitives ·
+design-tokens gray=0, rounded-xl 74/74 held) · vitest **4617 passed + 1
+skipped** (was 4567 — +50) · web build ✓ (36.2s) · `npx cap sync android` ✓.

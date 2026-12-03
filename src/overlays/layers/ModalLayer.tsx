@@ -713,6 +713,12 @@ export const ModalLayer: React.FC = () => {
                 newClientName: prefill.newClientName,
                 court: prefill.court,
                 judicialDivision: prefill.judicialDivision,
+                // ROUND 49: hearing date → Next Adjourned / Hearing Date
+                // (editable), and the extracted party names seed the two
+                // party lists on the nomenclature-appropriate sides.
+                nextAdjournedDate: prefill.nextAdjournedDate,
+                claimantNames: prefill.claimantNames,
+                defendantNames: prefill.defendantNames,
                 fromEvent: {
                   title: prefill.sourceEventTitle,
                   description: prefill.description,

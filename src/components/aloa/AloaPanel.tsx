@@ -52,6 +52,10 @@ const AloaPanel: React.FC = () => {
     // still land directly in Court Mode), reset to chat when it closes so
     // the next open starts fresh.
     const [mode, setMode] = React.useState<'chat' | 'capture' | 'court'>('chat');
+    // ROUND 49 (owner spec, image_cddce7): the Court → Vox handoff text — set
+    // by Court Mode's "Open in Vox with Context", rendered as a handoff card
+    // by the Vox pane, cleared on dismiss/panel close.
+    const [courtHandoff, setCourtHandoff] = React.useState<string | null>(null);
     // Each Vox pane reports whether a take is live so the switcher and the
     // close path never silently drop one (mirrors Court Mode's own leave
     // guard).
@@ -68,6 +72,7 @@ const AloaPanel: React.FC = () => {
             setMode('chat');
             setCaptureBusy(false);
             setCourtBusy(false);
+            setCourtHandoff(null);
         }
         wasOpenRef.current = isPanelOpen;
     }, [isPanelOpen, panelInitialMode]);
@@ -413,6 +418,15 @@ const AloaPanel: React.FC = () => {
                                 initialMatterId={panelInitialMatterId ?? undefined}
                                 onCaptureBusyChange={setCourtBusy}
                                 registerStopAndKeep={registerStopAndKeep}
+                                onOpenInVox={(seedText) => {
+                                    // ROUND 49 (owner spec, image_cddce7): the
+                                    // Court → Vox bridge — switch to the Vox
+                                    // tab carrying the composer's text; the
+                                    // Court draft itself persists, so nothing
+                                    // is lost either way.
+                                    setCourtHandoff(seedText);
+                                    setMode('capture');
+                                }}
                             />
                         </ErrorBoundary>
                     ) : mode === 'capture' ? (
@@ -429,6 +443,8 @@ const AloaPanel: React.FC = () => {
                                 registerStopAndKeep={registerStopAndKeep}
                                 whisperModeOverride={whisperMode}
                                 registerOpenTips={registerOpenTips}
+                                courtHandoff={courtHandoff}
+                                onDismissCourtHandoff={() => setCourtHandoff(null)}
                             />
                         </ErrorBoundary>
                     ) : (

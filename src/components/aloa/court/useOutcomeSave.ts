@@ -42,6 +42,8 @@ export interface UseOutcomeSaveArgs {
   nextDate: OutcomeDraft["nextDate"];
   addToDiary: boolean;
   setAsMatterNextDate: boolean;
+  /** ROUND 49: extracted action items — bullet lines in the case-note jacket. */
+  actionItems?: string[];
   onTextCleared: () => void;
   onNextDateCleared: () => void;
   onSaved: () => void;
@@ -56,7 +58,7 @@ const serverMessage = (error: unknown): string | null => {
 };
 
 const successToastText = (event: Record<string, unknown> | null, noteType: "endorsement" | "user"): string => {
-  const base = noteType === "endorsement" ? "Endorsement saved" : "Matter note saved";
+  const base = noteType === "endorsement" ? "Endorsement saved" : "Case notes saved";
   if (event) {
     const dateISO = String(event.date || "").slice(0, 10);
     return dateISO ? `${base} · added to diary for ${diaryDayLabel(dateISO)}` : base;
@@ -65,7 +67,7 @@ const successToastText = (event: Record<string, unknown> | null, noteType: "endo
 };
 
 export function useOutcomeSave(args: UseOutcomeSaveArgs) {
-  const { matter, events, viewerId, viewerName, eventTypeNames, nextDate, addToDiary, setAsMatterNextDate } = args;
+  const { matter, events, viewerId, viewerName, eventTypeNames, nextDate, addToDiary, setAsMatterNextDate, actionItems } = args;
   const { addItem, handleAddMatterNote, handleUpdateMatter } = useDataActions();
   const { addToast } = useUI();
   const notifyEndorsement = useEndorsementNotify();
@@ -73,7 +75,7 @@ export function useOutcomeSave(args: UseOutcomeSaveArgs) {
   const [partialFailure, setPartialFailure] = useState<PartialFailureState | null>(null);
 
   const buildPlan = (draft: OutcomeDraft): SavedNotePlan =>
-    buildOutcomePlan(draft, { matter, events, viewerId, viewerName, eventTypeNames, nowISO: new Date().toISOString() });
+    buildOutcomePlan(draft, { matter, events, viewerId, viewerName, eventTypeNames, nowISO: new Date().toISOString(), actionItems });
 
   // Steps (2)+(3) only — step (1), the note, is saved by the caller.
   const runDiarySteps = async (plan: SavedNotePlan): Promise<{ diaryFailed: boolean; matterFailed: boolean }> => {

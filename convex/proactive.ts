@@ -4,6 +4,18 @@ import { logError } from "./observability";
 import { internal } from "./_generated/api";
 import { requireStaffCaller, assertSameFirm } from "./callerAuth";
 import { BACKGROUND_MODEL } from "./aiModels";
+// ROUND 49 (owner spec 2026-12-03): pure legal court-reminder logic — client
+// recipient resolution (client-only safeguards), dedup keys, client-safe /
+// lawyer reminder templates.
+import {
+  resolveClientRecipient,
+  legacyCourtReminderDedupKey,
+  courtReminderDedupKey,
+  hearingDayKey,
+  hearingDateLabel,
+  buildClientCourtReminderMessage,
+  buildLawyerCourtReminderMessage,
+} from "./legalCourtReminderLogic";
 
 // ─── QUERY BOUNDING POLICY (Item 4, perf — 2026-09-12) ────────────────────────
 // Every read in this module is BOUNDED — all 15 former .collect() terminals
@@ -850,16 +862,23 @@ Generate the morning briefing now.`;
 }
 
 // ─── COURT DATE REMINDERS ────────────────────────────────────────────────────
-// Scans matters with nextAdjournedDate set. For each matter where the
-// hearing date is 7, 3, or 1 day(s) away, inserts a scheduled_messages
-// row with messageType "court_reminder". The existing processScheduledMessages
-// cron (every 5 min) will deliver it via WhatsApp/email.
+// Scans matters with nextAdjournedDate set (falling back to the earliest
+// upcoming matter-linked COURT HEARING calendar event when the matter has no
+// explicit next date). For each matter where the hearing date is 7, 3, or
+// 1 day(s) away:
+//   • the ASSIGNED LAWYERS get the internal reminder (WhatsApp, assignedUsers)
+//     — no client-visible strategy, just the hearing facts;
+//   • the firm's REPRESENTED CLIENT gets a client-safe reminder (WhatsApp
+//     alongside email fallback) — resolved STRICTLY from matter.clientId's
+//     own contact record with a valid Nigerian number, so an opposing party
+//     or opposing counsel can never be targeted (ROUND 49 owner spec).
 //
-// Duplicate prevention: before inserting, checks if a reminder for the
-// same matter + milestone (7/3/1) already exists in scheduled_messages.
-//
-// Recipients: the assigned lawyer(s) on the matter (from assignedUsers).
-// Client-facing reminders are OFF by default (court dates can be sensitive).
+// Every send writes an automation_logs row carrying matterId + matterTitle
+// (the Matter + Messages audit trail) and a scheduled_messages row whose
+// dedup key = matterId + hearingDate + offsetDays + recipient — so a matter
+// edit or re-save never double-sends, and a MOVED hearing legitimately
+// re-arms its reminders. Legacy pre-Round-49 markers are still honoured so
+// the upgrade can't double-send in-flight rows.
 
 export const sendCourtReminders = internalMutation({
   args: {},
@@ -893,24 +912,68 @@ export const sendCourtReminders = internalMutation({
       const matters = await ctx.db
         .query("matters")
         .withIndex("by_firm", (q) => q.eq("firmId", firmId))
-        .filter((q) => q.neq(q.field("nextAdjournedDate"), undefined))
-        .filter((q) => q.neq(q.field("nextAdjournedDate"), ""))
         .take(2000);
 
-      for (const matter of matters) {
-        if (!matter.nextAdjournedDate) continue;
+      // ROUND 49: matter-linked COURT HEARING events are the fallback hearing
+      // source for matters with no explicit nextAdjournedDate — one pass per
+      // firm, earliest upcoming court event per matter.
+      const courtEventAliases = ["court hearing", "hearing", "arraignment", "mention", "trial", "ruling", "judgment"];
+      const upcomingCourtEventByMatter = new Map<string, number>();
+      const events = await ctx.db
+        .query("events")
+        .withIndex("by_firm", (q) => q.eq("firmId", firmId))
+        .take(2000);
+      for (const ev of events as any[]) {
+        if (!ev.matterId) continue;
+        const type = (ev.type || "").toString().toLowerCase();
+        if (!courtEventAliases.some((a) => type.includes(a))) continue;
+        const when = new Date(ev.date).getTime();
+        if (isNaN(when) || when < now) continue;
+        const prev = upcomingCourtEventByMatter.get(String(ev.matterId));
+        if (prev === undefined || when < prev) upcomingCourtEventByMatter.set(String(ev.matterId), when);
+      }
 
-        const hearingDate = new Date(matter.nextAdjournedDate).getTime();
-        if (isNaN(hearingDate)) continue;
+      for (const matter of matters) {
+        // Hearing source: explicit nextAdjournedDate first; else the earliest
+        // upcoming matter-linked court calendar event.
+        let hearingMs: number;
+        if (matter.nextAdjournedDate) {
+          hearingMs = new Date(matter.nextAdjournedDate).getTime();
+        } else {
+          const fallback = upcomingCourtEventByMatter.get(String(matter._id));
+          if (fallback === undefined) continue;
+          hearingMs = fallback;
+        }
+        if (isNaN(hearingMs)) continue;
+
+        const matterId = String(matter._id);
+        const matterTitle = (matter.title || "Matter").toString();
+
+        // ROUND 49: resolve the firm's represented client ONCE per matter —
+        // strictly from matter.clientId's own contact record (never parties /
+        // opposing counsel). Also honoured: message_opt_outs at dispatch time.
+        let client: any = null;
+        if (matter.clientId) {
+          try {
+            const byCustomId = await ctx.db
+              .query("contacts")
+              .withIndex("by_custom_id", (q) => q.eq("id", matter.clientId))
+              .first();
+            client = byCustomId || (await ctx.db.get(matter.clientId as any)) || null;
+          } catch { /* invalid id shape — treated as no client */ }
+        }
+        const clientDecision = resolveClientRecipient(matter as any, client);
 
         // Calculate days until hearing
-        const daysUntil = Math.floor((hearingDate - now) / ONE_DAY);
+        const daysUntil = Math.floor((hearingMs - now) / ONE_DAY);
 
         // Check each milestone
         for (const milestone of milestones) {
           if (daysUntil !== milestone.days) continue;
 
-          // Duplicate check: look for existing scheduled message with same matter + milestone
+          // Duplicate check: look for existing scheduled message with the same
+          // matter + milestone — honour BOTH the Round-49 key (matter + hearing
+          // date + offset + recipient) and the legacy marker.
           const existing = await ctx.db
             .query("scheduled_messages")
             .withIndex("by_firm", (q) => q.eq("firmId", firmId))
@@ -918,48 +981,102 @@ export const sendCourtReminders = internalMutation({
             .filter((q) => q.eq(q.field("status"), "scheduled"))
             .take(500);
 
-          // Check if any existing message references this matter + milestone
-          const dedupKey = `matter:${matter._id}:milestone:${milestone.days}`;
-          const alreadyScheduled = existing.some((msg) =>
-            msg.content.includes(dedupKey)
-          );
+          const legacyTeamKey = legacyCourtReminderDedupKey(matterId, milestone.days);
+          const dayKey = hearingDayKey(matter.nextAdjournedDate || new Date(hearingMs).toISOString());
+          const teamKey = courtReminderDedupKey({ matterId, hearingDayKey: dayKey, offsetDays: milestone.days, recipientKey: "team" });
+          const clientKey = courtReminderDedupKey({ matterId, hearingDayKey: dayKey, offsetDays: milestone.days, recipientKey: "client" });
+          const alreadyScheduledFor = (key: string) =>
+            existing.some((msg: any) => msg.content?.includes(key) || msg.dedupKey === key);
 
-          if (alreadyScheduled) continue;
-
-          // Build reminder content
-          const hearingDateStr = new Date(matter.nextAdjournedDate).toLocaleDateString("en-NG", {
-            weekday: "long", day: "numeric", month: "long", year: "numeric",
-          });
-
-          const courtInfo = matter.court ? ` at ${matter.court}` : "";
-          const courtRoomInfo = matter.courtRoom ? ` (${matter.courtRoom})` : "";
-
-          const content = `⚖️ COURT REMINDER: ${matter.title}\n\n` +
-            `Your next hearing is in ${milestone.label}${courtInfo}${courtRoomInfo}.\n` +
-            `Date: ${hearingDateStr}\n\n` +
-            `This is an automated reminder from PracticePro.\n` +
-            `<!--${dedupKey}-->`;
-
-          // Get assigned lawyers
+          // ── Internal reminder to the assigned lawyers (team key) ──
           const assignedUsers = (matter as any).assignedUsers || [];
-          if (assignedUsers.length === 0) continue;
+          if (assignedUsers.length > 0 && !alreadyScheduledFor(teamKey) && !alreadyScheduledFor(legacyTeamKey)) {
+            const dateLabel = hearingDateLabel(matter.nextAdjournedDate || new Date(hearingMs).toISOString());
+            const content = buildLawyerCourtReminderMessage({
+              matter: matter as any,
+              daysLabel: milestone.label,
+              dateLabel,
+            }) + `\n<!--${teamKey}-->`;
 
-          // Insert into scheduled_messages — processScheduledMessages cron
-          // (every 5 min) will pick this up and send via WhatsApp
-          await ctx.db.insert("scheduled_messages", {
-            firmId,
-            messageType: "court_reminder",
-            channel: "whatsapp",
-            content,
-            scheduledFor: now, // deliver immediately
-            status: "scheduled",
-            isAutomation: true,
-            tenantIds: assignedUsers, // reuse field for lawyer userIds
-            skipConversation: true, // don't create portal conversation
-            createdAt: now,
-            updatedAt: now,
-          });
-          created++;
+            // audit row (Matter + Messages trail)
+            const logId = await ctx.db.insert("automation_logs", {
+              firmId,
+              matterId,
+              matterTitle,
+              messageType: "court_reminder",
+              channel: "whatsapp",
+              recipient: `${matterTitle} — assigned lawyers`,
+              messagePreview: content.slice(0, 120),
+              messageContent: content,
+              direction: "outbound",
+              senderName: "Court Reminders",
+              sentAt: now,
+              status: "sending",
+            });
+
+            await ctx.db.insert("scheduled_messages", {
+              firmId,
+              messageType: "court_reminder",
+              channel: "whatsapp",
+              content,
+              scheduledFor: now, // deliver immediately
+              status: "scheduled",
+              isAutomation: true,
+              tenantIds: assignedUsers, // lawyer userIds
+              skipConversation: true, // don't create portal conversation
+              dedupKey: teamKey,
+              automationLogId: logId,
+              createdAt: now,
+              updatedAt: now,
+            });
+            created++;
+          }
+
+          // ── Client-safe reminder to the firm's represented client ──
+          if (clientDecision.ok && !alreadyScheduledFor(clientKey)) {
+            const dateLabel = hearingDateLabel(matter.nextAdjournedDate || new Date(hearingMs).toISOString());
+            const firmName = (firm as any).name || "PracticePro";
+            const clientContent = buildClientCourtReminderMessage({
+              matter: matter as any,
+              clientName: clientDecision.name,
+              daysLabel: milestone.label,
+              dateLabel,
+              firmName,
+            }) + `\n<!--${clientKey}-->`;
+
+            const logId = await ctx.db.insert("automation_logs", {
+              firmId,
+              matterId,
+              matterTitle,
+              messageType: "court_reminder",
+              channel: "whatsapp",
+              recipient: `+${clientDecision.phone}`,
+              messagePreview: clientContent.slice(0, 120),
+              messageContent: clientContent,
+              direction: "outbound",
+              senderName: "Court Reminders",
+              sentAt: now,
+              status: "sending",
+            });
+
+            await ctx.db.insert("scheduled_messages", {
+              firmId,
+              messageType: "court_reminder",
+              channel: "whatsapp",
+              content: clientContent,
+              scheduledFor: now,
+              status: "scheduled",
+              isAutomation: true,
+              recipientPhone: clientDecision.phone,
+              recipientName: clientDecision.name,
+              skipConversation: true,
+              dedupKey: clientKey,
+              automationLogId: logId,
+              createdAt: now,
+              updatedAt: now,
+            });
+            created++;
+          }
         }
       }
     }

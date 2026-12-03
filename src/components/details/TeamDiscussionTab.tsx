@@ -1,21 +1,30 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useMutation } from 'convex/react';
+import { api } from '../../../convex/_generated/api';
 import { NotePage, User, ModalType, UserRole, TaskStatus, TaskPriority } from '../../types';
 import { getInitials, getUserColor } from '../../utils/colorUtils';
-import { CalendarIcon, TasksIcon, TrashIcon, PlusIcon, EditIcon, CheckIcon, XIcon, DocumentIcon } from '../../constants';
+import { CalendarIcon, TasksIcon, TrashIcon, PlusIcon, EditIcon, CheckIcon, XIcon, DocumentIcon, ChatAltIcon } from '../../constants';
 import { useUI } from '../../contexts/UIContext';
 import { useCoreState } from '../../contexts/CoreContext';
 import { useDataActions } from '../../contexts/DataContext';
 import { useMatterState } from '../../contexts/MatterContext';
+import { useAuth } from '../../contexts/AuthContext';
 import { sanitize } from '../../utils/sanitization';
 import { useStreamingVox } from '../../hooks/useStreamingVox';
 import { useEndorsementNotify } from '../../hooks/useEndorsementNotify';
 import { extractDatedMention, formatDatedMention, endorsementTitleFrom } from '../../utils/endorsementDateParser';
 import { VoxTrigger } from '../vox/VoxTrigger';
+// ROUND 49 (owner spec 2026-12-03): legal WhatsApp parity — one-click
+// client-only post-court / adjournment update from the Endorsements composer,
+// built from the client-safe template library and logged to the Matter +
+// Messages audit trail.
+import { buildPostCourtUpdateTemplate, clientSafeCourtSummary, clientWhatsAppNumber } from '../../utils/legalMessageTemplates';
 import {
     endorsementCounselOf,
     endorsementOrderMs,
     endorsementSittingDayKey,
     formatEndorsementJacket,
+    caseNoteFromEndorsementJacket,
 } from '../aloa/courtModeUtils';
 // Vox provenance round (owner spec 2026-12-03): court appearances
 // canonicalize to the firm's "Court Hearing" type — never a bare "Court".
@@ -96,8 +105,11 @@ const EndorsementTimelineItem: React.FC<{
     currentUser: User;
     onDelete: (noteId: string, noteTitle: string) => void;
     onUpdate: (note: NotePage) => void | Promise<void>;
+    /** ROUND 49 (owner spec, image_cddce7): "Move / Convert to Case Note" —
+     *  never re-record when the entry was meant as a note. */
+    onConvertToCaseNote: (note: NotePage) => void | Promise<void>;
     isLast: boolean;
-}> = ({ note, users, currentUser, onDelete, onUpdate, isLast }) => {
+}> = ({ note, users, currentUser, onDelete, onUpdate, onConvertToCaseNote, isLast }) => {
 
     const [isEditing, setIsEditing] = useState(false);
     const [editContent, setEditContent] = useState(note.content);
@@ -163,6 +175,21 @@ const EndorsementTimelineItem: React.FC<{
 
                         {canManage && !isEditing && (
                             <div className="flex items-center gap-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
+                                {/* ROUND 49 (owner spec, image_cddce7): one-click
+                                    "Convert to Case Note" — the record keeps
+                                    its words and dates, but moves to the
+                                    matter's Notes surface (registry searches
+                                    and follow-ups never pollute Endorsements). */}
+                                {note.type === 'endorsement' && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        icon={ChatAltIcon}
+                                        aria-label="Convert to Case Note — move this record to the matter's Notes surface without re-recording"
+                                        title="Convert to Case Note — move this record to the matter's Notes surface without re-recording"
+                                        onClick={() => void onConvertToCaseNote(note)}
+                                    />
+                                )}
                                 <button
                                     onClick={() => setIsEditing(true)}
                                     className="text-slate-400 hover:text-primary-600 p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors"
@@ -233,6 +260,12 @@ const TeamDiscussionTab: React.FC<TeamDiscussionTabProps> = ({ matterId, notes, 
     const { matterState } = useMatterState();
     const { addItem, handleAddTask, logActivity } = useDataActions();
     const notifyEndorsement = useEndorsementNotify();
+    // ROUND 49: legal WhatsApp parity — the manual one-click client update
+    // runs through the SAME gated public action ComposeModal uses (session +
+    // firm verified, rate-limited) and logs an audit row with the matter link.
+    const { bearerToken } = useAuth();
+    const sendWhatsAppAction = useMutation(api.communications.sendWhatsApp as any);
+    const logAutomationAction = useMutation(api.sentry.logAutomation as any);
 
     // The composer value mirrored in a ref — the Stage-B formatting pass
     // reads the live field through it, and the matter context lines below
@@ -367,6 +400,88 @@ const TeamDiscussionTab: React.FC<TeamDiscussionTabProps> = ({ matterId, notes, 
         }
     };
 
+    // ── ONE-CLICK CLIENT WHATSAPP UPDATE (ROUND 49, owner spec 2026-12-03):
+    //    posts nothing until the user posts the endorsement — this action ONLY
+    //    sends the client-safe post-court / adjournment update. STRICT
+    //    RECIPIENT SAFEGUARD: the recipient is resolved EXCLUSIVELY from the
+    //    matter's own client contact (matter.clientId) with a valid Nigerian
+    //    WhatsApp number — opposing parties / opposing counsel are never
+    //    reachable through this path. The summary is stripped of the jacket
+    //    scaffolding and any internal markers (clientSafeCourtSummary); the
+    //    send + its audit row (messageType "court_update", matter-linked)
+    //    land on the Matter + Messages timeline.
+    const handleSendClientUpdate = async () => {
+        if (!content.trim()) {
+            addToast(`Please type or dictate today's proceeding first — the client update is built from it.`, { type: 'error' });
+            return;
+        }
+        const client = ((matterState as any).contacts || []).find((c: any) => c.id === (matter as any)?.clientId);
+        const phone = clientWhatsAppNumber(client || {});
+        if (!phone) {
+            addToast(
+                `No valid WhatsApp number on ${matterTitle || "the matter"}'s client contact — add a Nigerian number (e.g. 080…) to the client's contact record first.`,
+                { type: 'error', duration: 7000 }
+            );
+            return;
+        }
+        const firmName = (coreState.firmDetails as any)?.name || 'PracticePro';
+        const firmId = ((matter as any)?.firmId || (currentUser as any).firmId || (coreState.firmDetails as any)?.id || '').toString();
+        const clientName = (client as any)?.name || 'Client';
+        const text = buildPostCourtUpdateTemplate({
+            matter: matter as any,
+            clientName,
+            summary: clientSafeCourtSummary(content),
+            firmName,
+        });
+        addToast('Sending the client update on WhatsApp…', { type: 'info' });
+        try {
+            const res: any = await sendWhatsAppAction({
+                to: phone,
+                messageText: text,
+                firmId,
+                sessionToken: bearerToken ?? undefined,
+            });
+            const status: 'sent' | 'simulated' | 'failed' = res?.simulated ? 'simulated' : res?.success ? 'sent' : 'failed';
+            if (status === 'failed') {
+                addToast(res?.error || 'The WhatsApp send failed — open Messages → Sent for the reason.', { type: 'error', duration: 7000 });
+            } else {
+                addToast(
+                    status === 'simulated'
+                        ? `Client update SIMULATED (WhatsApp gateway not configured) — nothing was delivered to ${clientName}.`
+                        : `Client update sent to ${clientName} on WhatsApp.`,
+                    { type: 'success', duration: 6000 }
+                );
+            }
+            // Audit row — Matter + Messages timeline (failures never flip the send outcome).
+            try {
+                await logAutomationAction({
+                    firmId,
+                    userEmail: currentUser.email,
+                    sessionToken: bearerToken ?? undefined,
+                    matterId,
+                    matterTitle: matterTitle || 'Matter',
+                    messageType: 'court_update',
+                    channel: 'whatsapp',
+                    recipient: `+${phone}`,
+                    messagePreview: text.slice(0, 200),
+                    messageContent: text,
+                    direction: 'outbound',
+                    senderName: currentUser.name || 'Chambers',
+                    status,
+                    errorMessage: status === 'failed' ? res?.error : undefined,
+                    errorClass: status === 'failed' ? res?.errorClass : undefined,
+                    messageId: res?.messageId,
+                    triggeredBy: currentUser.id,
+                });
+            } catch (logErr) {
+                console.warn('[TeamDiscussionTab] court_update log write failed (send already completed):', logErr);
+            }
+            logActivity('Sent a client update on WhatsApp', 'Matter', matterId, matterTitle || 'Matter', matterId);
+        } catch (e: any) {
+            addToast(e?.message || 'Could not send the client update.', { type: 'error' });
+        }
+    };
+
     // ── ONE-CLICK EVENT: posted + on the calendar immediately. A spoken
     //    date lands the event on that date (time-of-day if spoken, else
     //    09:00 — the court convention); no date → today 09:00, stated
@@ -418,6 +533,28 @@ const TeamDiscussionTab: React.FC<TeamDiscussionTabProps> = ({ matterId, notes, 
         }
     };
 
+    // ROUND 49 (owner spec, image_cddce7): "Move / Convert to Case Note" —
+    //    deterministic relabel of a saved endorsement (type 'user', "Note —"
+    //    title, the jacket's Endorsement: section becomes Case Notes:). The
+    //    words and dates never change; the record simply moves to the matter's
+    //    Notes surface so a registry-search or follow-up entry never has to be
+    //    re-recorded. Audit row + toast; failures surface verbatim.
+    const handleConvertToCaseNote = async (note: NotePage) => {
+        try {
+            await onUpdateNote({
+                ...note,
+                type: 'user',
+                title: (note.title || '').replace(/^Endorsement\b/i, 'Note'),
+                content: caseNoteFromEndorsementJacket(note.content || ''),
+                updatedAt: new Date().toISOString(),
+            });
+            logActivity('Converted an endorsement to a case note', 'Matter', matterId, matterTitle || 'Matter', matterId);
+            addToast('Converted to a case note — it now lives in the matter\u2019s Notes surface.', { type: 'success' });
+        } catch (e: any) {
+            addToast(e?.message || 'Could not convert the record.', { type: 'error' });
+        }
+    };
+
     // ROUND 23 — chronological order by the SITTING date (the jacket's Date
     // line), falling back to the save moment: a missed or earlier
     // endorsement posted today slots cleanly BETWEEN the existing records.
@@ -441,6 +578,7 @@ const TeamDiscussionTab: React.FC<TeamDiscussionTabProps> = ({ matterId, notes, 
             currentUser={currentUser}
             onDelete={onDeleteNote}
             onUpdate={handleUpdateNoteWithAudit}
+            onConvertToCaseNote={handleConvertToCaseNote}
             isLast={isLast}
         />
     );
@@ -518,6 +656,18 @@ const TeamDiscussionTab: React.FC<TeamDiscussionTabProps> = ({ matterId, notes, 
                             >
                                 <CalendarIcon className="w-4 h-4" /> <span>+ Event</span>
                             </button>
+                            {/* ROUND 49: one-click client-only WhatsApp update — the
+                                recipient is the matter's own client contact, and the
+                                text is the client-safe post-court template. */}
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                icon={ChatAltIcon}
+                                title="Send the client a WhatsApp update of this proceeding (their number only — never opposing parties)"
+                                onClick={() => void handleSendClientUpdate()}
+                            >
+                                Client Update
+                            </Button>
                         </div>
 
                         <div className="flex items-center gap-2">

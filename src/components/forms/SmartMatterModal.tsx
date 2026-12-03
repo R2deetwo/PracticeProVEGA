@@ -201,7 +201,10 @@ export const SmartMatterModal: React.FC<SmartMatterModalProps> = ({
 
     // Litigation fields
     const [legalAction, setLegalAction]           = useState(MATTER_PROCESS_CONFIGS[0].processCategoryName);
-    const [court, setCourt]                       = useState<string>(CourtType.FederalHighCourt);
+    // ROUND 49 (owner spec 2026-12-03): NO blind Federal High Court default —
+    // the court select starts unselected ("-- Select Court --") until the
+    // user picks one; an empty value is submitted as '' (never a silent FHC).
+    const [court, setCourt]                       = useState<string>('');
     const [judicialDivision, setJudicialDivision] = useState('');
     const [claimant, setClaimant]                 = useState('');
     const [defendant, setDefendant]               = useState('');
@@ -484,6 +487,7 @@ export const SmartMatterModal: React.FC<SmartMatterModalProps> = ({
                 // SIMPLIFY FIX (data loss): court defaulted to FederalHighCourt and
                 // was submitted for every matter (corporate/real-estate included),
                 // polluting matter detail. Only send a court for litigation matters.
+                // ROUND 49: an unselected court submits '' — never a blind FHC.
                 court: isLitigation ? court : '',
                 judicialDivision,
                 suitNumber,
@@ -712,6 +716,8 @@ export const SmartMatterModal: React.FC<SmartMatterModalProps> = ({
                                         <div>
                                             <label className={lbl}>Court</label>
                                             <select value={court} onChange={e => setCourt(e.target.value)} className={inp}>
+                                                {/* ROUND 49: explicit unselected state — no blind default. */}
+                                                <option value="">-- Select Court --</option>
                                                 {COURTS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                                             </select>
                                         </div>

@@ -17,7 +17,7 @@
  * Mode diary calendar switches to that month/date and selects it.
  */
 import PaneLayout from "../PaneLayout";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button, SectionErrorBoundary, Textarea } from "../../ui";
 import type { CalendarEvent, Matter } from "../../../types";
 import type { StoredCourtDraft } from "./courtDrafts";
@@ -28,6 +28,7 @@ import { DictationBar } from "./DictationBar";
 import { DictationReviewPanel } from "./DictationReviewPanel";
 import { DetectedActionsList } from "./DetectedActionsList";
 import { extractCourtroomActions } from "../../../services/voice/courtroomExtraction";
+import { classifyCourtIntent } from "../courtModeUtils";
 import type { EndorsementCleanupPhase } from "./useCourtDictation";
 
 export interface DictationBarState {
@@ -64,6 +65,9 @@ interface OutcomeComposerProps {
   /** ROUND 25: reports a confirmed/picked next date so the Court Mode diary
    *  calendar jumps to that month/date and highlights it. */
   onNextDateFocused: (dayKey: string) => void;
+  /** ROUND 49 (owner spec, image_cddce7): "Open in Vox with Context" — hand
+   *  the draft text + active matter to the Vox tab without re-recording. */
+  onOpenInVox: (seedText: string) => void;
   onSaved: () => void;
   headingRef: React.RefObject<HTMLHeadingElement>;
 }
@@ -73,7 +77,7 @@ export const OutcomeComposer: React.FC<OutcomeComposerProps> = ({
   draft, nextHearingDayLabel, onTextChange, onNextDateChange,
   dictation, canUseVox, captureError,
   onStartDictation, onStopDictation, onDiscardAndLeave, onUnlockVox,
-  cleanupPhase, onRunCleanup, onNextDateFocused, onSaved, headingRef,
+  cleanupPhase, onRunCleanup, onNextDateFocused, onOpenInVox, onSaved, headingRef,
 }) => {
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const [addToDiary, setAddToDiary] = useState(true);
@@ -82,13 +86,32 @@ export const OutcomeComposer: React.FC<OutcomeComposerProps> = ({
   const { createdActions, createAction } = useCourtroomActions({ matter, viewerId });
 
   const text = draft?.text ?? "";
-  // ROUND 23: the Endorsement | Note split toggle is gone — this composer
-  // records an ENDORSEMENT (the standard jacket, built by the save plan).
-  const noteType = "endorsement" as const;
   const nextDate = draft?.nextDate ?? null;
+
+  // ROUND 49 (owner spec, image_cddce7): INTENT DETECTION & ROUTING — the
+  // Endorsement | Case Note segmented control. The classifier suggests from
+  // the live text (registry searches / follow-ups → Case Note; any outcome
+  // language → Endorsement) until the user explicitly picks one; an explicit
+  // pick is never overridden. A case note saves as type "user" (the matter's
+  // Notes surface) with the extracted action items as separate bullets — it
+  // never pollutes the Endorsements tab.
+  const [noteType, setNoteType] = useState<"endorsement" | "user">("endorsement");
+  const [noteTypeTouched, setNoteTypeTouched] = useState(false);
+  const suggestedIntent = useMemo(() => classifyCourtIntent(text), [text]);
+  useEffect(() => {
+    if (noteTypeTouched) return;
+    setNoteType(suggestedIntent === "case_note" ? "user" : "endorsement");
+  }, [suggestedIntent, noteTypeTouched]);
+
   const isMine = (matter.assignedUsers || []).includes(viewerId);
   const responsibleNames = (matter.assignedUsers || []).map((id) => userNames[id] ?? id);
   const captureBusy = dictation.phase === "recording" || dictation.phase === "processing" || dictation.phase === "queued";
+  // ROUND 49: the extracted tasks also ride into the case-note jacket as
+  // bullet lines (one per line — never a run-on paragraph).
+  const actionItemTexts = useMemo(
+    () => (extraction?.tasks ?? []).map((task) => task.title).filter(Boolean),
+    [extraction],
+  );
 
   const saveState = useOutcomeSave({
     matter,
@@ -99,6 +122,7 @@ export const OutcomeComposer: React.FC<OutcomeComposerProps> = ({
     nextDate,
     addToDiary,
     setAsMatterNextDate,
+    actionItems: actionItemTexts,
     onTextCleared: () => onTextChange(""),
     onNextDateCleared: () => onNextDateChange(null),
     onSaved,
@@ -146,6 +170,39 @@ export const OutcomeComposer: React.FC<OutcomeComposerProps> = ({
             onWriteEndorsement={() => textAreaRef.current?.focus()}
             onUnlockVox={onUnlockVox}
           />
+          {/* ROUND 49 — the intent segmented control (Endorsement | Case
+              Note) + the Vox bridge. Suggested by the classifier; a pick is
+              final for this draft. */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1" role="group" aria-label="Record as">
+              {(["endorsement", "user"] as const).map((value) => (
+                <Button
+                  key={value}
+                  variant={noteType === value ? "primary" : "secondary"}
+                  size="sm"
+                  aria-pressed={noteType === value}
+                  onClick={() => {
+                    setNoteType(value);
+                    setNoteTypeTouched(true);
+                  }}
+                >
+                  {value === "endorsement" ? "Endorsement" : "Case Note"}
+                </Button>
+              ))}
+              {suggestedIntent === "case_note" && !noteTypeTouched ? (
+                <span className="text-2xs italic text-subtle">Suggested — registry search / follow-up</span>
+              ) : null}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!canUseVox || !text.trim()}
+              onClick={() => onOpenInVox(text)}
+              title="Continue in Vox with this text and the active matter — no re-recording"
+            >
+              Open in Vox →
+            </Button>
+          </div>
           <Button
             variant="primary"
             size="lg"
@@ -156,7 +213,11 @@ export const OutcomeComposer: React.FC<OutcomeComposerProps> = ({
             disabled={!text.trim() || captureBusy}
             onClick={() => void saveState.save(noteType, text, captureBusy)}
           >
-            Save endorsement
+            {noteType === "user"
+              ? addToDiary
+                ? "Save Case Notes & Add to Diary"
+                : "Save Case Notes"
+              : "Save endorsement"}
           </Button>
         </>
       }
@@ -180,11 +241,20 @@ export const OutcomeComposer: React.FC<OutcomeComposerProps> = ({
             value={text}
             onChange={(event) => onTextChange(event.target.value)}
             rows={6}
-            label="Endorsement text"
-            placeholder="Type or dictate today's outcome."
+            label={noteType === "user" ? "Case note text" : "Endorsement text"}
+            placeholder={
+              noteType === "user"
+                ? "Type or dictate the follow-up / registry search note."
+                : "Type or dictate today's outcome."
+            }
             containerClassName="mt-1"
             aria-label="Editable endorsement"
           />
+          {noteType === "user" ? (
+            <p className="mt-1 text-xs text-subtle">
+              Saves to the matter's Notes surface — registry searches and follow-ups never land in Endorsements. Action items become bullet lines.
+            </p>
+          ) : null}
           {text.trim() || nextDate ? <p className="mt-1 text-xs text-subtle">Draft saved on this device</p> : null}
         </SectionErrorBoundary>
 

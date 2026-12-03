@@ -1775,6 +1775,12 @@ export default defineSchema({
     firmId: v.string(),
     unitId: v.optional(v.string()),
     tenantId: v.optional(v.string()),
+    // ROUND 49 (owner spec 2026-12-03): legal-matter linkage — every
+    // outbound/inbound WhatsApp row for a MATTER (court reminders, post-court
+    // client updates, filing/fee milestones) carries the matter id + title
+    // snapshot so the Sent tab and the matter timeline read one audit trail.
+    matterId: v.optional(v.string()),
+    matterTitle: v.optional(v.string()),
     messageType: v.union(
       v.literal("custom"),
       v.literal("rent_reminder"),
@@ -1788,7 +1794,13 @@ export default defineSchema({
       v.literal("promotion"),
       v.literal("vendor_update"),
       v.literal("general_announcement"),
-      v.literal("maintenance_update")
+      v.literal("maintenance_update"),
+      // ROUND 49 — legal WhatsApp pipeline message types:
+      // court_reminder: automated 7/3/1-day hearing reminders (scheduler);
+      // court_update: post-court / adjournment / filing / fee-milestone
+      // client updates (manual one-click sends + future automations).
+      v.literal("court_reminder"),
+      v.literal("court_update")
     ),
     // 'in-app' added 2026-09-08: ComposeModal's in-app channel previously
     // failed logAutomation validation (the union rejected it), so in-app
@@ -1821,7 +1833,10 @@ export default defineSchema({
     .index("by_tenant", ["tenantId"])
     .index("by_sentAt", ["sentAt"])
     .index("by_firm_type", ["firmId", "messageType"])
-    .index("by_firm_channel", ["firmId", "channel"]),
+    .index("by_firm_channel", ["firmId", "channel"])
+    // ROUND 49: matter-scoped audit trail reads (matter timeline / Sent tab
+    // matter filters). Rows without a matterId simply never match.
+    .index("by_matter", ["matterId"]),
 
   atrium_inbound_messages: defineTable({
     firmId: v.string(),

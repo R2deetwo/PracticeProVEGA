@@ -409,11 +409,18 @@ describe("buildOutcomePlan", () => {
     expect(plan.skipReasons).toEqual([]);
   });
 
-  it("ROUND 22: a plain 'Note' stays the lawyer's raw words (no jacket)", () => {
+  it("ROUND 49: a case note saves as the structured CASE NOTE jacket (Date / Case Notes / bulleted Action Items / Next Adjourned Date)", () => {
     const matter = makeMatter({ id: "m-own", title: "Okoro v. Eze" });
-    const plan = buildOutcomePlan(draft({ noteType: "user" as const }), planCtx(matter));
+    const plan = buildOutcomePlan(
+      { ...draft({ noteType: "user" as const }), text: "Registry search pending at the appeals section." },
+      { ...planCtx(matter), actionItems: ["Obtain the appeal number"] },
+    );
     expect(plan.note.type).toBe("user");
-    expect(plan.note.content).toBe(detectedText);
+    // The lawyer's words stay verbatim inside the Case Notes section…
+    expect(plan.note.content).toContain("Case Notes:\nRegistry search pending at the appeals section.");
+    // …with the extracted action items as separate bullet lines.
+    expect(plan.note.content).toContain("Action Items:\n- Obtain the appeal number");
+    expect(plan.note.content).toContain("Date: ");
   });
 
   it("marks a colleague's matter with '(brief held by …)' and routes the event to their diary", () => {

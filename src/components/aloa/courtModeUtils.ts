@@ -793,6 +793,143 @@ export function endorsementBodyOf(content: string): string {
   return match ? match[1].trim() : content || "";
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// ROUND 49 (owner spec 2026-12-03, image_cddce7) — Court Mode intent
+// detection & routing. A dictated/typed Court Mode input that is NOT a
+// courtroom outcome ("check up on when it came up last", "conduct a registry
+// search at the appeals section and commercial division", "obtain the appeal
+// number", status/follow-up notes) is routed as a CASE NOTE (type "user" →
+// the matter's Notes surface), never blindly saved as an Endorsement. Mixed
+// input (outcome + follow-ups) stays an endorsement — the follow-up tasks are
+// already extracted separately as one-tap items (DetectedActionsList). Pure
+// and deterministic: no LLM, no invention.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Follow-up / registry-search / instruction language — the case-note
+ * signals (registry searches, appeal-number hunts, "check up on", prepare,
+ * draft, obtain, follow up). */
+export type CourtNoteIntent = "endorsement" | "case_note";
+
+/** Outcome/proceeding language — the endorsement signals. */
+const ENDORSEMENT_INTENT_RES: RegExp[] = [
+  /adjourn/i,
+  /matter (?:came|comes|did not come) up/i,
+  /struck out/i,
+  /presid(?:e|ed|ing)/i,
+  /appearanc/i,
+  /(?:hearing|matter) (?:was |is )?(?:held|concluded|stood down)/i,
+  /(?:ruling|judgment|judgement) (?:was |is )?(?:delivered|reserved)/i,
+  /evidence (?:was |is )?(?:tendered|adopted|admitted|rejected)/i,
+  /plea (?:was |is )?taken/i,
+  /(?:bail|charge|information) (?:was |is )?(?:read|granted|refused|denied|revoked)/i,
+  /costs?(?: awarded| reserved| followed)?/i,
+  /court (?:sat|rose)/i,
+  /proceed(?:ing|ings) (?:was|were|is|are)/i,
+  /order(?:ed|s)? (?:that|for|the)/i,
+  /stand(?:s|ing)? (?:further )?down/i,
+];
+
+/** Follow-up / registry-search / instruction language — the case-note
+ * signals (registry searches, appeal-number hunts, "check up on", prepare,
+ * draft, obtain, follow up). */
+const CASE_NOTE_INTENT_RES: RegExp[] = [
+  /check(?:ing)? up on/i,
+  /when it came up last/i,
+  /registr(?:y|ies)/i,
+  /appeals? section/i,
+  /commercial (?:division|courts?)/i,
+  /obtain (?:the|a) (?:appeal|suit) number/i,
+  /appeal number/i,
+  /cause (?:book|list)/i,
+  /follow(?:ing)? up/i,
+  /find out/i,
+  /remind(?:er)? me/i,
+  /(?:need|have|must|to) (?:to )?(?:confirm|verify|search|apply|instruct|liaise|enquire|inquire)/i,
+  /prep(?:are|aring)/i,
+  /draft(?:ing)?/i,
+  /file an?d serve/i,
+  /call (?:the )?(?:client|registrar|chambers)/i,
+  /write (?:to|the)/i,
+  /next step/i,
+];
+
+/** Classify a Court Mode capture: `case_note` only when the text carries
+ * follow-up/registry language and NO outcome/proceeding language; anything
+ * with outcome language stays `endorsement` (mixed input keeps the
+ * endorsement + the separately extracted action tasks). */
+export function classifyCourtIntent(text: string): CourtNoteIntent {
+  const source = (text || "").trim();
+  if (!source) return "endorsement";
+  const hasOutcome = ENDORSEMENT_INTENT_RES.some((re) => re.test(source));
+  if (hasOutcome) return "endorsement";
+  const hasFollowUp = CASE_NOTE_INTENT_RES.some((re) => re.test(source));
+  return hasFollowUp ? "case_note" : "endorsement";
+}
+
+/** Format action items as separate hyphen bullet lines (`- item`), one per
+ * line — NEVER run together in a single paragraph. */
+export function formatActionItemsAsBullets(items: string[]): string {
+  return (items || [])
+    .map((item) => (item || "").trim())
+    .filter(Boolean)
+    .map((item) => `- ${item}`)
+    .join("\n");
+}
+
+export interface CaseNoteJacketInput {
+  matter: Matter;
+  /** The counsel recording the note. */
+  viewerName: string;
+  /** The dictated/typed body — the lawyer's own words. */
+  bodyText: string;
+  /** The save moment (ISO or YYYY-MM-DD) — the jacket's Date line. */
+  nowISO: string;
+  /** Extracted action items / tasks — rendered as separate bullet lines. */
+  actionItems?: string[];
+  /** The plan's next date — drives the Next Adjourned Date line. */
+  nextDate: OutcomeDraft["nextDate"];
+}
+
+/**
+ * The structured CASE NOTE jacket — same separated-section discipline as the
+ * endorsement jacket, but labelled for the matter's Notes surface: Date /
+ * Case Notes (the lawyer's own words, filler only stripped) / Action Items
+ * (one bullet per line) / Next Adjourned Date. Vertical spacing between
+ * every section so it scans effortlessly.
+ */
+export function formatCaseNoteJacket(input: CaseNoteJacketInput): string {
+  const body = stripDictationFiller(input.bodyText).trim() || input.bodyText.trim();
+  const purpose =
+    input.nextDate?.purpose === "Other" && input.nextDate.purposeOther?.trim()
+      ? input.nextDate.purposeOther.trim()
+      : input.nextDate?.purpose;
+  const lines = [
+    `Date: ${toDDMMYYYY(input.nowISO)}`,
+    "",
+    "Case Notes:",
+    body,
+  ];
+  if (input.actionItems && input.actionItems.length > 0) {
+    lines.push("", "Action Items:", formatActionItemsAsBullets(input.actionItems));
+  }
+  if (input.nextDate?.dateISO) {
+    lines.push("", `Next Adjourned Date: ${toDDMMYYYY(input.nextDate.dateISO)} — For ${purpose}`);
+  }
+  return lines.join("\n");
+}
+
+/**
+ * "Move / Convert to Case Note" (ROUND 49): deterministically relabel a saved
+ * endorsement jacket as a case note — Date kept, Appearances kept, the
+ * "Endorsement:" section becomes "Case Notes:", the Next Adjourned Date line
+ * stays. Nothing is re-written or invented; the words never change.
+ */
+export function caseNoteFromEndorsementJacket(content: string): string {
+  const source = (content || "").trim();
+  if (!source) return source;
+  return source.replace(/(^|\n)Endorsement:[^\S\n]*\n?/g, "$1Case Notes:\n");
+}
+
 export interface OutcomeDraft {
   matterId: string;
   noteType: "endorsement" | "user";
@@ -867,6 +1004,9 @@ export function buildOutcomePlan(
     viewerName: string;
     eventTypeNames: string[];
     nowISO: string;
+    /** ROUND 49: extracted action items (DetectedActionsList tasks) — become
+     * separate bullet lines in the case-note jacket. */
+    actionItems?: string[];
   },
 ): OutcomePlan {
   const matter = ctx.matter;
@@ -882,14 +1022,25 @@ export function buildOutcomePlan(
     (isColleaguesMatter ? ` (brief held by ${ctx.viewerName})` : "");
 
   // ROUND 22: an ENDORSEMENT saves as the standard Nigerian file jacket —
-  // never raw verbatim text. A plain "Note" keeps the lawyer's raw words.
+  // never raw verbatim text. ROUND 49: a CASE NOTE (noteType "user" — a
+  // registry search / follow-up / status note the classifier routed away
+  // from the Endorsements tab) saves as the equally structured CASE NOTE
+  // jacket, with the extracted action items as separate hyphen bullets and
+  // the same Next Adjourned Date line discipline.
   const note = {
     matterId: matter.id,
     title: noteTitle,
     content:
       draft.noteType === "endorsement"
         ? formatEndorsementJacket({ matter, viewerName: ctx.viewerName, bodyText: text, nowISO: ctx.nowISO, nextDate })
-        : text,
+        : formatCaseNoteJacket({
+            matter,
+            viewerName: ctx.viewerName,
+            bodyText: text,
+            nowISO: ctx.nowISO,
+            actionItems: ctx.actionItems,
+            nextDate,
+          }),
     type: draft.noteType,
   };
 

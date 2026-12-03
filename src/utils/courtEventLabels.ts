@@ -210,6 +210,17 @@ export interface MatterPrefillFromEvent {
   newClientName?: string;
   court?: string;
   judicialDivision?: string;
+  /** ROUND 49 (owner spec): the source hearing/adjourned event's date as a
+   * local `YYYY-MM-DD` day key — pre-fills "Next Adjourned / Hearing Date"
+   * (the field stays editable). */
+  nextAdjournedDate?: string;
+  /** ROUND 49: party names seeded onto the initiating side of the new
+   * matter (adversarial captions: the left of "X v. Y"; civil single-party
+   * hearings: the client name). */
+  claimantNames?: string[];
+  /** ROUND 49: party names seeded onto the responding side (right of
+   * "X v. Y"; arraignment-style criminal titles: the accused). */
+  defendantNames?: string[];
   /** Notes + Vox transcript reference shown beside the pre-filled form. */
   description: string;
   /** The event the new matter must be linked back to after creation. */
@@ -235,6 +246,27 @@ const dayLabel = (iso?: string | null): string => {
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   if (Number.isNaN(d.getTime())) return "";
   return `${WEEKDAYS_LONG[d.getDay()]}, ${d.getDate()} ${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`;
+};
+
+/** Local `YYYY-MM-DD` day key from an event's ISO date string (no UTC drift). */
+const dayKeyOfIso = (iso?: string | null): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((iso || "").trim());
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
+};
+
+/** Split CO-ACCUSED names on "and" ("Femi Owolabi and Rashid" — the two
+ * people named in an arraignment title). Adversarial SIDE strings are kept
+ * whole — "Chinedu and Sons" is one company, never two parties. */
+const splitCoAccused = (side: string): string[] =>
+  side.split(/\s+and\s+/i).map(s => s.trim()).filter(Boolean);
+
+/** Adversarial caption split: "Chinedu and Sons v. Metal Ltd" → sides. */
+const splitAdversarial = (parties: string): { sideA: string; sideB: string } | null => {
+  const m = /\s+(?:v\.|vs\.?|versus)\s+/i.exec(parties);
+  if (!m) return null;
+  const sideA = parties.slice(0, m.index).trim();
+  const sideB = parties.slice(m.index + m[0].length).trim();
+  return sideA && sideB ? { sideA, sideB } : null;
 };
 
 /**
@@ -269,12 +301,36 @@ export function matterPrefillFromEvent(event: PrefillEventLike): MatterPrefillFr
   ]
     .filter(Boolean)
     .join("\n\n");
+  // ROUND 49: party seeding per matter type — adversarial captions split
+  // across the two sides; arraignment-style criminal titles put the accused
+  // on the Defendants side; other single-party hearings seed the initiating
+  // side with the client name.
+  let claimantNames: string[] | undefined;
+  let defendantNames: string[] | undefined;
+  if (parties) {
+    const adversarial = splitAdversarial(parties);
+    if (adversarial) {
+      // Each side stays WHOLE — a company name like "Chinedu and Sons"
+      // is one party, not two.
+      claimantNames = [adversarial.sideA];
+      defendantNames = [adversarial.sideB];
+    } else if (matterType === "Criminal Defense") {
+      defendantNames = splitCoAccused(parties);
+    } else {
+      claimantNames = [parties];
+    }
+    if (claimantNames && claimantNames.length === 0) claimantNames = undefined;
+    if (defendantNames && defendantNames.length === 0) defendantNames = undefined;
+  }
   return {
     title: matterTitle,
     matterType,
     newClientName: parties || undefined,
     court: event.court || undefined,
     judicialDivision: event.judicialDivision || undefined,
+    nextAdjournedDate: dayKeyOfIso(event.date) || undefined,
+    claimantNames,
+    defendantNames,
     description: reference,
     linkBackToEventId: event.id,
     sourceEventTitle: event.title,

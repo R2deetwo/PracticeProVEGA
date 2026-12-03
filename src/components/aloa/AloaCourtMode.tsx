@@ -50,9 +50,13 @@ interface AloaCourtModeProps {
    *  this to stop a live dictation while KEEPING the transcript — the court
    *  draft store keeps the text, so nothing is lost on close. */
   registerStopAndKeep?: (fn: (() => Promise<unknown> | void) | null) => void;
+  /** ROUND 49 (owner spec, image_cddce7): "Open in Vox with Context" — the
+   *  composer hands its draft text to the panel, which switches to the Vox
+   *  tab and shows the handoff card (no re-recording). */
+  onOpenInVox?: (seedText: string) => void;
 }
 
-export const AloaCourtMode: React.FC<AloaCourtModeProps> = ({ onClose, initialMatterId, onCaptureBusyChange, registerStopAndKeep }) => {
+export const AloaCourtMode: React.FC<AloaCourtModeProps> = ({ onClose, initialMatterId, onCaptureBusyChange, registerStopAndKeep, onOpenInVox }) => {
   const { matterState } = useMatterState();
   const { executionState } = useExecutionState();
   const { documentState } = useDocumentState();
@@ -336,6 +340,7 @@ export const AloaCourtMode: React.FC<AloaCourtModeProps> = ({ onClose, initialMa
             cleanupPhase={dictation.cleanupPhase}
             onRunCleanup={() => void dictation.runCleanup({ manual: true })}
             onNextDateFocused={setCalendarFocusDayKey}
+            onOpenInVox={onOpenInVox ?? (() => {})}
             onSaved={() => {
               // ROUND 25 (FEATURE 6): link the dictated capture to the matter
               // so it appears in Vox → Recent voice notes, tagged.

@@ -827,7 +827,10 @@ export type LedgerEntryStatus = 'pending' | 'cleared' | 'defaulted';
 export type ServiceChargeCategory = string;
 export type ServiceChargeCycle = 'Monthly' | 'Quarterly' | 'Annually';
 export type LeadPipelineStage = 'Inquiry' | 'Vetted' | 'Lease_Generated' | 'Closed';
-export type AutomationMessageType = 'rent_reminder' | 'late_notice' | 'payment_receipt' | 'service_charge_alert' | 'access_restriction' | 'penalty_notice' | 'lease_renewal' | 'welcome_note' | 'promotion' | 'vendor_update' | 'general_announcement' | 'maintenance_update' | 'custom';
+// ROUND 49: court_reminder (automated 7/3/1-day hearing reminders) and
+// court_update (manual post-court / adjournment / filing / fee-milestone
+// client updates) — the legal WhatsApp pipeline message types.
+export type AutomationMessageType = 'rent_reminder' | 'late_notice' | 'payment_receipt' | 'service_charge_alert' | 'access_restriction' | 'penalty_notice' | 'lease_renewal' | 'welcome_note' | 'promotion' | 'vendor_update' | 'general_announcement' | 'maintenance_update' | 'court_reminder' | 'court_update' | 'custom';
 export type AutomationChannel = 'whatsapp' | 'email' | 'portal' | 'in-app';
 
 // ── Communication Integration ────────────────────────────────────────────
