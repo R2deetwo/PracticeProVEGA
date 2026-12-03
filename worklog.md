@@ -22036,3 +22036,20 @@ errors / 79 warnings (= HEAD's 79, ratchet held; ui-primitives 2169 =
 baseline; design-tokens gray=0, rounded-xl 74/74 held) · vitest **4567
 passed + 1 skipped** (was 4545 — +22) · web build ✓ (27.4s) ·
 `npx cap sync android` ✓.
+
+**Round 48 deploy verification (2026-12-03):** CI on ad9a70e5 5/5 SUCCESS
+(Tests, CodeQL, Deploy to Staging, Build Android APK, E2E smoke). Production
+dispatched pinned to ad9a70e5 — Deploy Vercel production frontend ✓ and
+Deploy Convex production backend ✓ both SUCCESS; live
+https://practice-pro-vega.vercel.app/version.json serves sha ad9a70e5,
+status healthy, and the live CSS bundle carries the full
+`.dark .aloa-drawer{--text-strong: var(--color-zinc-100); …
+--bg-surface-2: var(--color-zinc-800); …}` token flip. Follow-up commit
+69ab6467 added the manual-dispatch workflow convex-backfill-event-creators.yml
+(CI green on it too; bot bumped 1.0.958 / build-1374). The backfill was run
+against production Convex via the workflow — dry-run first (captureLinks 2,
+stamped 2, noCaptureLink 4, totalEvents 6), then dryRun=false: rowsPatched
+2, exactly the owner's two dictated events ("Adjourned — Defendants
+(represented by us), Other side (represented by Mark Johnson)" + "Arraignment
+of Femi Owolabi and Rashid") — they now carry created_by = the recording
+lawyer, so My Diary shows them immediately.
